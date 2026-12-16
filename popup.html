@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChatVault</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="head">
+        <div class="brand">
+          <div class="logo">CV</div>
+          <div>
+            <div class="title">ChatVault</div>
+            <div class="sub">Export & Vault AI Conversations</div>
+          </div>
+        </div>
+        <span id="planBadge" class="badge">Free</span>
+      </header>
+
+      <section class="panel" id="currentPanel">
+        <div class="panel-title">Current Tab</div>
+        <div id="chatMeta" class="meta">Detecting conversation...</div>
+        <div class="btn-row">
+          <button id="btnMd" class="btn primary" disabled>Export .md</button>
+          <button id="btnPdf" class="btn" disabled>Print / PDF</button>
+          <button id="btnJson" class="btn" disabled>JSON</button>
+        </div>
+        <div class="save-row">
+          <input id="folderInput" type="text" placeholder="Folder tag (e.g. Research, Study)" />
+          <button id="btnSave" class="btn accent" disabled>Save to Vault</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="vault-head">
+          <div class="panel-title">Saved Vault (<span id="vaultCount">0</span>)</div>
+          <input id="searchInput" type="search" placeholder="Search saved chats..." />
+        </div>
+        <div id="vaultList" class="vault-list"></div>
+      </section>
+
+      <section class="panel pro-box" id="proBox">
+        <div class="panel-title">Unlock ChatVault Pro ($9.9 Lifetime)</div>
+        <div class="sub" style="margin-bottom: 8px">
+          Unlimited Vault saves, JSON & Notion-ready exports across ChatGPT, Gemini, Claude & DeepSeek.
+        </div>
+        <div class="save-row">
+          <input id="licenseInput" type="text" placeholder="CVLT-PRO-XXXX-YYYY" />
+          <button id="btnActivate" class="btn pro">Activate</button>
+        </div>
+        <div id="licenseMsg" class="sub" style="margin-top: 6px"></div>
+      </section>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

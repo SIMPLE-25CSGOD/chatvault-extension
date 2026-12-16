@@ -1,0 +1,54 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  width: 380px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #f8fafc;
+  color: #0f172a;
+}
+.wrap { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.head { display: flex; justify-content: space-between; align-items: center; }
+.brand { display: flex; align-items: center; gap: 9px; }
+.logo {
+  width: 32px; height: 32px; border-radius: 9px;
+  background: linear-gradient(135deg, #0f172a, #2563eb);
+  color: #fff; font-weight: 800; font-size: 13px;
+  display: grid; place-items: center;
+}
+.title { font-weight: 700; font-size: 15px; }
+.sub { font-size: 11.5px; color: #64748b; }
+.badge {
+  font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  background: #e2e8f0; color: #334155;
+}
+.badge.pro { background: #fef3c7; color: #b45309; }
+.panel {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px;
+}
+.panel-title { font-size: 12.5px; font-weight: 700; margin-bottom: 6px; }
+.meta { font-size: 12px; color: #475569; margin-bottom: 10px; line-height: 1.45; }
+.btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.save-row { display: flex; gap: 6px; }
+input[type="text"], input[type="search"] {
+  flex: 1; padding: 7px 9px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 12px;
+}
+.btn {
+  padding: 7px 10px; border-radius: 8px; border: 1px solid #cbd5e1;
+  background: #fff; color: #0f172a; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: #f1f5f9; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.btn.primary:hover:not(:disabled) { background: #1d4ed8; }
+.btn.accent { background: #0f766e; border-color: #0f766e; color: #fff; }
+.btn.pro { background: #d97706; border-color: #d97706; color: #fff; }
+.vault-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.vault-head input { max-width: 175px; }
+.vault-list { max-height: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.vault-item {
+  border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; background: #f8fafc;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+.vault-title { font-size: 12px; font-weight: 600; color: #0f172a; }
+.vault-meta { font-size: 10.5px; color: #64748b; }
+.pro-box { background: linear-gradient(180deg, #fffbeb, #ffffff); border-color: #fde68a; }

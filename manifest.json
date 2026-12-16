@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "ChatVault — AI Chat Exporter & Knowledge Vault",
+  "short_name": "ChatVault",
+  "version": "1.0.0",
+  "description": "One-click export ChatGPT, Gemini, Claude, and DeepSeek conversations to clean Markdown, Printable PDF, or JSON, plus local searchable folders.",
+  "permissions": ["activeTab", "storage", "scripting"],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*",
+    "https://chat.deepseek.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ChatVault — Export & Save AI Chat"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://chat.deepseek.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
