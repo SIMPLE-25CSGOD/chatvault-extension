@@ -3,7 +3,7 @@
   "name": "ChatVault — AI Chat Exporter & Knowledge Vault",
   "short_name": "ChatVault",
   "version": "1.0.0",
-  "description": "One-click export ChatGPT, Gemini, Claude, and DeepSeek conversations to clean Markdown, Printable PDF, or JSON, plus local searchable folders.",
+  "description": "Export ChatGPT, Gemini, Claude & DeepSeek chats to Markdown, PDF, or JSON in one click, with a local searchable vault.",
   "permissions": ["activeTab", "storage", "scripting"],
   "host_permissions": [
     "https://chatgpt.com/*",
