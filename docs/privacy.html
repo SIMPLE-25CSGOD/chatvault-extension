@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — ChatVault Chrome Extension</title>
+    <style>
+      body {
+        max-width: 740px;
+        margin: 48px auto;
+        padding: 0 20px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        color: #0f172a;
+        line-height: 1.7;
+      }
+      h1 { font-size: 28px; margin-bottom: 6px; }
+      .meta { color: #64748b; font-size: 14px; margin-bottom: 28px; }
+      h2 { font-size: 18px; margin-top: 28px; }
+      .box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 16px;
+        margin: 18px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Privacy Policy — ChatVault</h1>
+    <div class="meta">Effective Date: December 16, 2026 · Contact: xuezhuoshuo@gmail.com</div>
+
+    <div class="box">
+      <strong>Summary:</strong> ChatVault operates 100% locally inside your browser. We do not
+      collect, transmit, store on external servers, or sell any of your conversations, browsing
+      history, or personal information.
+    </div>
+
+    <h2>1. Data Collection & Storage</h2>
+    <p>
+      ChatVault only reads the visible conversation DOM on supported AI chat pages
+      (ChatGPT, Gemini, Claude, DeepSeek) when you explicitly click the ChatVault extension icon.
+      Saved conversations and your optional Pro license key are stored exclusively in your
+      browser's local storage (<code>chrome.storage.local</code>).
+    </p>
+
+    <h2>2. No External Data Transmission</h2>
+    <p>
+      ChatVault does not send any chat content, analytics, telemetry, or personal data to any
+      external server or third party. Markdown, PDF, and JSON exports are generated entirely
+      client-side on your device.
+    </p>
+
+    <h2>3. Permissions Used</h2>
+    <ul>
+      <li><strong>activeTab / scripting</strong>: Reads the active AI conversation only when you open the popup.</li>
+      <li><strong>storage</strong>: Saves your bookmarked conversations and local Pro license status on your device.</li>
+      <li><strong>Host permissions</strong> (chatgpt.com, chat.openai.com, claude.ai, gemini.google.com, chat.deepseek.com): Enables conversation extraction on those supported chat interfaces.</li>
+    </ul>
+
+    <h2>4. Data Deletion</h2>
+    <p>
+      You can delete any saved conversation directly inside the ChatVault popup, or remove all
+      locally stored data at any time by uninstalling the extension.
+    </p>
+
+    <h2>5. Contact</h2>
+    <p>
+      If you have questions about this Privacy Policy, please contact
+      <a href="mailto:xuezhuoshuo@gmail.com">xuezhuoshuo@gmail.com</a>.
+    </p>
+  </body>
+</html>
