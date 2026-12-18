@@ -17,6 +17,125 @@ function verifyLicense(raw) {
   return expected === m[2]
 }
 
+// Executed directly inside the active tab via chrome.scripting.executeScript
+// Works immediately even on already-open tabs without requiring a page reload.
+function extractChatFromPage() {
+  const hostname = window.location.hostname || ''
+  function detectPlatform(h) {
+    if (h.includes('chatgpt.com') || h.includes('chat.openai.com')) return 'ChatGPT'
+    if (h.includes('claude.ai')) return 'Claude'
+    if (h.includes('gemini.google.com')) return 'Gemini'
+    if (h.includes('deepseek.com')) return 'DeepSeek'
+    return 'Web Page'
+  }
+
+  function htmlToMarkdown(el) {
+    if (!el) return ''
+    const clone = el.cloneNode(true)
+    clone
+      .querySelectorAll('button, svg, style, script, nav, [aria-hidden="true"], .sr-only')
+      .forEach((n) => n.remove())
+
+    clone.querySelectorAll('pre').forEach((pre) => {
+      const code = pre.querySelector('code')
+      const langMatch = (code?.className || '').match(/language-([a-z0-9_+-]+)/i)
+      const lang = langMatch ? langMatch[1] : ''
+      const text = (code || pre).innerText.replace(/\n+$/, '')
+      pre.replaceWith(document.createTextNode(`\n\`\`\`${lang}\n${text}\n\`\`\`\n\n`))
+    })
+
+    clone.querySelectorAll('code').forEach((code) => {
+      code.replaceWith(document.createTextNode(`\`${code.innerText}\``))
+    })
+
+    return (clone.innerText || clone.textContent || '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  }
+
+  const platform = detectPlatform(hostname)
+  const messages = []
+
+  if (platform === 'ChatGPT') {
+    const roleNodes = document.querySelectorAll('[data-message-author-role]')
+    if (roleNodes.length > 0) {
+      roleNodes.forEach((node) => {
+        const rawRole = node.getAttribute('data-message-author-role')
+        if (rawRole !== 'user' && rawRole !== 'assistant') return
+        const role = rawRole === 'user' ? 'User' : 'Assistant'
+        const contentNode = node.querySelector('.markdown, .whitespace-pre-wrap') || node
+        const text = htmlToMarkdown(contentNode)
+        if (text) messages.push({ role, content: text })
+      })
+    }
+    if (messages.length === 0) {
+      const turns = document.querySelectorAll(
+        'article[data-testid^="conversation-turn-"], [data-testid^="conversation-turn-"]',
+      )
+      turns.forEach((node, idx) => {
+        const attr = node.getAttribute('data-turn') || ''
+        const role =
+          attr === 'user'
+            ? 'User'
+            : attr === 'assistant'
+              ? 'Assistant'
+              : idx % 2 === 0
+                ? 'User'
+                : 'Assistant'
+        const text = htmlToMarkdown(node)
+        if (text) messages.push({ role, content: text })
+      })
+    }
+  } else if (platform === 'Claude') {
+    const turns = document.querySelectorAll(
+      '[data-testid="user-message"], .font-claude-message, .font-claude-response',
+    )
+    turns.forEach((node) => {
+      const isUser = node.getAttribute('data-testid') === 'user-message'
+      const text = htmlToMarkdown(node)
+      if (text) messages.push({ role: isUser ? 'User' : 'Assistant', content: text })
+    })
+  } else if (platform === 'Gemini') {
+    const turns = document.querySelectorAll(
+      'user-query, model-response, .query-text, .model-response-text',
+    )
+    turns.forEach((node) => {
+      const tag = node.tagName.toLowerCase()
+      const isUser = tag === 'user-query' || node.classList.contains('query-text')
+      const text = htmlToMarkdown(node)
+      if (text) messages.push({ role: isUser ? 'User' : 'Assistant', content: text })
+    })
+  } else if (platform === 'DeepSeek') {
+    const turns = document.querySelectorAll('.ds-markdown, [class*="fbb737a4"], [class*="message"]')
+    turns.forEach((node) => {
+      const isAssistant = node.classList.contains('ds-markdown')
+      const text = htmlToMarkdown(node)
+      if (text) messages.push({ role: isAssistant ? 'Assistant' : 'User', content: text })
+    })
+  }
+
+  // Resilient fallback if a platform updates its DOM structure
+  if (messages.length === 0) {
+    const blocks = document.querySelectorAll('main article, main [role="listitem"], main section')
+    blocks.forEach((node, idx) => {
+      const text = htmlToMarkdown(node)
+      if (text && text.length > 1) {
+        messages.push({ role: idx % 2 === 0 ? 'User' : 'Assistant', content: text })
+      }
+    })
+  }
+
+  return {
+    platform,
+    title: (document.title || `${platform} Conversation`)
+      .replace(/\s*[-|]\s*(ChatGPT|Claude|Gemini|DeepSeek).*$/i, '')
+      .trim() || `${platform} Conversation`,
+    url: window.location.href,
+    exportedAt: new Date().toISOString(),
+    messages,
+  }
+}
+
 function toMarkdown(chat) {
   const lines = [
     `# ${chat.title}`,
@@ -36,15 +155,21 @@ function downloadFile(content, filename, mime) {
   const a = document.createElement('a')
   a.href = url
   a.download = filename
+  a.style.display = 'none'
+  document.body.appendChild(a)
   a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  setTimeout(() => {
+    a.remove()
+    URL.revokeObjectURL(url)
+  }, 1500)
 }
 
 function openPrintablePdf(chat) {
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const bodyHtml = chat.messages
     .map(
-      (m) => `<div style="margin:14px 0;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;background:${m.role === 'User' ? '#f8fafc' : '#ffffff'}">
+      (m) =>
+        `<div style="margin:14px 0;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;background:${m.role === 'User' ? '#f8fafc' : '#ffffff'}">
         <div style="font-size:11px;font-weight:700;color:#2563eb;margin-bottom:6px">${esc(m.role)}</div>
         <div style="white-space:pre-wrap;line-height:1.6;font-size:13.5px">${esc(m.content)}</div>
       </div>`,
@@ -133,30 +258,35 @@ async function init() {
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   const meta = document.getElementById('chatMeta')
-  if (!tab?.id) {
-    meta.textContent = 'Open ChatGPT, Gemini, Claude, or DeepSeek to export.'
+  if (!tab?.id || !tab.url || !/^https?:\/\//i.test(tab.url)) {
+    meta.textContent = 'Open a conversation on ChatGPT, Gemini, Claude, or DeepSeek to export.'
     return
   }
 
   try {
-    const res = await chrome.tabs.sendMessage(tab.id, { type: 'CHATVAULT_EXTRACT' })
-    if (res?.ok && res.data?.messages?.length > 0) {
-      currentChat = res.data
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: extractChatFromPage,
+    })
+    const data = results?.[0]?.result
+    if (data?.messages?.length > 0) {
+      currentChat = data
       meta.textContent = `${currentChat.platform} · "${currentChat.title}" (${currentChat.messages.length} messages detected)`
       document.getElementById('btnMd').disabled = false
       document.getElementById('btnPdf').disabled = false
       document.getElementById('btnJson').disabled = false
       document.getElementById('btnSave').disabled = false
     } else {
-      meta.textContent = 'No messages detected on this page. Open a conversation on ChatGPT, Gemini, Claude, or DeepSeek.'
+      meta.textContent =
+        'No conversation messages detected yet. Start or open a chat on ChatGPT, Gemini, Claude, or DeepSeek.'
     }
-  } catch {
-    meta.textContent = 'Open a supported AI chat page (ChatGPT / Gemini / Claude / DeepSeek) and refresh once.'
+  } catch (err) {
+    meta.textContent = `Unable to read this page (${err?.message || 'unsupported page'}). Open ChatGPT, Gemini, Claude, or DeepSeek.`
   }
 
   document.getElementById('btnMd').onclick = () => {
     if (!currentChat) return
-    downloadFile(toMarkdown(currentChat), `${slug(currentChat.title)}.md`, 'text/markdown')
+    downloadFile(toMarkdown(currentChat), `${slug(currentChat.title)}.md`, 'text/markdown;charset=utf-8')
   }
   document.getElementById('btnPdf').onclick = () => {
     if (!currentChat) return
@@ -165,15 +295,21 @@ async function init() {
   document.getElementById('btnJson').onclick = () => {
     if (!currentChat) return
     if (!isPro) {
-      document.getElementById('licenseMsg').textContent = 'JSON export is a Pro feature. Activate a license key below.'
+      document.getElementById('licenseMsg').textContent =
+        'JSON export is a Pro feature. Activate a license key below.'
       return
     }
-    downloadFile(JSON.stringify(currentChat, null, 2), `${slug(currentChat.title)}.json`, 'application/json')
+    downloadFile(
+      JSON.stringify(currentChat, null, 2),
+      `${slug(currentChat.title)}.json`,
+      'application/json;charset=utf-8',
+    )
   }
   document.getElementById('btnSave').onclick = async () => {
     if (!currentChat) return
     if (!isPro && savedVault.length >= FREE_VAULT_LIMIT) {
-      document.getElementById('licenseMsg').textContent = `Free Vault limit (${FREE_VAULT_LIMIT}) reached. Unlock Pro for unlimited saves.`
+      document.getElementById('licenseMsg').textContent =
+        `Free Vault limit (${FREE_VAULT_LIMIT}) reached. Unlock Pro for unlimited saves.`
       return
     }
     const folder = document.getElementById('folderInput').value.trim() || 'General'
