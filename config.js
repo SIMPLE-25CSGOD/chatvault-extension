@@ -7,10 +7,9 @@ export const CHATVAULT_CONFIG = {
   version: '2.0.0',
   freeVaultLimit: 10,
   proPriceDisplay: '$2.99',
-  // Fallback points to official ChatVault pricing section until you paste your Creem checkout URL
-  checkoutUrl: 'https://simple-25csgod.github.io/chatvault-extension/#pricing',
-  // Optional Cloudflare Worker endpoint forwarding POST { licenseKey, instanceName } to Creem API
-  verifyEndpoint: '',
+  creemProductId: 'prod_18qXdyXZbdMVwEMqhSKNle',
+  checkoutUrl: 'https://www.creem.io/payment/prod_18qXdyXZbdMVwEMqhSKNle',
+  creemActivateUrl: 'https://api.creem.io/v1/client/licenses/activate',
   websiteUrl: 'https://simple-25csgod.github.io/chatvault-extension/',
   storeUrl: 'https://chromewebstore.google.com/detail/naagipbcnhfdbdhmbdhiejgpfcealkfk',
 }

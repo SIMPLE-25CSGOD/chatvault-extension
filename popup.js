@@ -32,23 +32,39 @@ async function verifyLicenseOnlineOrOffline(rawKey) {
   if (verifyOfflineLicense(key)) {
     return { ok: true, mode: 'offline' }
   }
-  if (CHATVAULT_CONFIG.verifyEndpoint) {
-    try {
-      const res = await fetch(CHATVAULT_CONFIG.verifyEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ licenseKey: key, instanceName: 'ChatVault Chrome Extension' }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (res.ok && data?.valid) {
-        return { ok: true, mode: 'creem' }
-      }
-      return { ok: false, reason: data?.error || 'License validation failed.' }
-    } catch {
-      return { ok: false, reason: 'Could not reach license server. Check your network.' }
+  try {
+    const stored = await chrome.storage.local.get(['chatvault_device_id'])
+    let deviceId = stored.chatvault_device_id
+    if (!deviceId) {
+      deviceId = `cv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+      await chrome.storage.local.set({ chatvault_device_id: deviceId })
     }
+    const res = await fetch(CHATVAULT_CONFIG.creemActivateUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        key,
+        instance_name: `ChatVault-Chrome-${deviceId}`,
+      }),
+    })
+    const data = await res.json().catch(() => ({}))
+    const returnedProduct = data?.product_id || data?.product?.id || ''
+    if (returnedProduct && CHATVAULT_CONFIG.creemProductId && returnedProduct !== CHATVAULT_CONFIG.creemProductId) {
+      return { ok: false, reason: 'This license key belongs to a different product.' }
+    }
+    const statusOk =
+      data?.status === 'active' ||
+      data?.instance?.status === 'active' ||
+      Boolean(data?.instance?.id)
+    if (res.ok && statusOk) {
+      await chrome.storage.local.set({ chatvault_instance_id: data?.instance?.id || '' })
+      return { ok: true, mode: 'creem' }
+    }
+    const errMsg = Array.isArray(data?.message) ? data.message[0] : data?.message || data?.error
+    return { ok: false, reason: errMsg || 'Invalid or maxed license key.' }
+  } catch {
+    return { ok: false, reason: 'Network error while verifying key. Please retry.' }
   }
-  return { ok: false }
 }
 
 function showToast(msg) {
