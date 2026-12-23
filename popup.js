@@ -1,9 +1,18 @@
-const FREE_VAULT_LIMIT = 5
+import { CHATVAULT_CONFIG } from './config.js'
+import { extractRichChatFromPage } from './extractor.js'
+import { buildPublicationHtml, slugify, toCsv, toJson, toMarkdown, toTxt } from './exporters.js'
+import { UI_LANGUAGES, detectDefaultLang, fmt, getDict } from './i18n.js'
+
 let currentChat = null
+let selectedIds = new Set()
+let lastClickedIdx = null
 let savedVault = []
 let isPro = false
+let activeLicense = ''
+let currentLang = 'en'
+let toastTimer = null
 
-function verifyLicense(raw) {
+function verifyOfflineLicense(raw) {
   const code = String(raw || '').trim().toUpperCase()
   const m = code.match(/^CVLT-PRO-([A-Z0-9]{4})-([A-Z0-9]{4})$/)
   if (!m) return false
@@ -17,139 +26,58 @@ function verifyLicense(raw) {
   return expected === m[2]
 }
 
-// Executed directly inside the active tab via chrome.scripting.executeScript
-// Works immediately even on already-open tabs without requiring a page reload.
-function extractChatFromPage() {
-  const hostname = window.location.hostname || ''
-  function detectPlatform(h) {
-    if (h.includes('chatgpt.com') || h.includes('chat.openai.com')) return 'ChatGPT'
-    if (h.includes('claude.ai')) return 'Claude'
-    if (h.includes('gemini.google.com')) return 'Gemini'
-    if (h.includes('deepseek.com')) return 'DeepSeek'
-    return 'Web Page'
+async function verifyLicenseOnlineOrOffline(rawKey) {
+  const key = String(rawKey || '').trim()
+  if (!key) return { ok: false }
+  if (verifyOfflineLicense(key)) {
+    return { ok: true, mode: 'offline' }
   }
-
-  function htmlToMarkdown(el) {
-    if (!el) return ''
-    const clone = el.cloneNode(true)
-    clone
-      .querySelectorAll('button, svg, style, script, nav, [aria-hidden="true"], .sr-only')
-      .forEach((n) => n.remove())
-
-    clone.querySelectorAll('pre').forEach((pre) => {
-      const code = pre.querySelector('code')
-      const langMatch = (code?.className || '').match(/language-([a-z0-9_+-]+)/i)
-      const lang = langMatch ? langMatch[1] : ''
-      const text = (code || pre).innerText.replace(/\n+$/, '')
-      pre.replaceWith(document.createTextNode(`\n\`\`\`${lang}\n${text}\n\`\`\`\n\n`))
-    })
-
-    clone.querySelectorAll('code').forEach((code) => {
-      code.replaceWith(document.createTextNode(`\`${code.innerText}\``))
-    })
-
-    return (clone.innerText || clone.textContent || '')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim()
-  }
-
-  const platform = detectPlatform(hostname)
-  const messages = []
-
-  if (platform === 'ChatGPT') {
-    const roleNodes = document.querySelectorAll('[data-message-author-role]')
-    if (roleNodes.length > 0) {
-      roleNodes.forEach((node) => {
-        const rawRole = node.getAttribute('data-message-author-role')
-        if (rawRole !== 'user' && rawRole !== 'assistant') return
-        const role = rawRole === 'user' ? 'User' : 'Assistant'
-        const contentNode = node.querySelector('.markdown, .whitespace-pre-wrap') || node
-        const text = htmlToMarkdown(contentNode)
-        if (text) messages.push({ role, content: text })
+  if (CHATVAULT_CONFIG.verifyEndpoint) {
+    try {
+      const res = await fetch(CHATVAULT_CONFIG.verifyEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: key, instanceName: 'ChatVault Chrome Extension' }),
       })
-    }
-    if (messages.length === 0) {
-      const turns = document.querySelectorAll(
-        'article[data-testid^="conversation-turn-"], [data-testid^="conversation-turn-"]',
-      )
-      turns.forEach((node, idx) => {
-        const attr = node.getAttribute('data-turn') || ''
-        const role =
-          attr === 'user'
-            ? 'User'
-            : attr === 'assistant'
-              ? 'Assistant'
-              : idx % 2 === 0
-                ? 'User'
-                : 'Assistant'
-        const text = htmlToMarkdown(node)
-        if (text) messages.push({ role, content: text })
-      })
-    }
-  } else if (platform === 'Claude') {
-    const turns = document.querySelectorAll(
-      '[data-testid="user-message"], .font-claude-message, .font-claude-response',
-    )
-    turns.forEach((node) => {
-      const isUser = node.getAttribute('data-testid') === 'user-message'
-      const text = htmlToMarkdown(node)
-      if (text) messages.push({ role: isUser ? 'User' : 'Assistant', content: text })
-    })
-  } else if (platform === 'Gemini') {
-    const turns = document.querySelectorAll(
-      'user-query, model-response, .query-text, .model-response-text',
-    )
-    turns.forEach((node) => {
-      const tag = node.tagName.toLowerCase()
-      const isUser = tag === 'user-query' || node.classList.contains('query-text')
-      const text = htmlToMarkdown(node)
-      if (text) messages.push({ role: isUser ? 'User' : 'Assistant', content: text })
-    })
-  } else if (platform === 'DeepSeek') {
-    const turns = document.querySelectorAll('.ds-markdown, [class*="fbb737a4"], [class*="message"]')
-    turns.forEach((node) => {
-      const isAssistant = node.classList.contains('ds-markdown')
-      const text = htmlToMarkdown(node)
-      if (text) messages.push({ role: isAssistant ? 'Assistant' : 'User', content: text })
-    })
-  }
-
-  // Resilient fallback if a platform updates its DOM structure
-  if (messages.length === 0) {
-    const blocks = document.querySelectorAll('main article, main [role="listitem"], main section')
-    blocks.forEach((node, idx) => {
-      const text = htmlToMarkdown(node)
-      if (text && text.length > 1) {
-        messages.push({ role: idx % 2 === 0 ? 'User' : 'Assistant', content: text })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data?.valid) {
+        return { ok: true, mode: 'creem' }
       }
-    })
+      return { ok: false, reason: data?.error || 'License validation failed.' }
+    } catch {
+      return { ok: false, reason: 'Could not reach license server. Check your network.' }
+    }
   }
-
-  return {
-    platform,
-    title: (document.title || `${platform} Conversation`)
-      .replace(/\s*[-|]\s*(ChatGPT|Claude|Gemini|DeepSeek).*$/i, '')
-      .trim() || `${platform} Conversation`,
-    url: window.location.href,
-    exportedAt: new Date().toISOString(),
-    messages,
-  }
+  return { ok: false }
 }
 
-function toMarkdown(chat) {
-  const lines = [
-    `# ${chat.title}`,
-    '',
-    `> Platform: ${chat.platform} | Exported: ${chat.exportedAt.slice(0, 10)} | Source: ${chat.url}`,
-    '',
-  ]
-  for (const m of chat.messages) {
-    lines.push(`## ${m.role}`, '', m.content, '', '---', '')
-  }
-  return lines.join('\n')
+function showToast(msg) {
+  const el = document.getElementById('toast')
+  if (!el) return
+  el.textContent = msg
+  el.classList.add('show')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200)
 }
 
-function downloadFile(content, filename, mime) {
+function switchTab(tabName) {
+  document.querySelectorAll('.tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === tabName)
+  })
+  document.getElementById('panelExport').classList.toggle('active', tabName === 'export')
+  document.getElementById('panelVault').classList.toggle('active', tabName === 'vault')
+  document.getElementById('panelPro').classList.toggle('active', tabName === 'pro')
+}
+
+function requirePro(featureLabel) {
+  if (isPro) return true
+  const d = getDict(currentLang)
+  showToast(fmt(d.proFeatureMsg, { feat: featureLabel }))
+  switchTab('pro')
+  return false
+}
+
+function downloadBlob(content, filename, mime) {
   const blob = new Blob([content], { type: mime })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -164,45 +92,178 @@ function downloadFile(content, filename, mime) {
   }, 1500)
 }
 
-function openPrintablePdf(chat) {
-  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const bodyHtml = chat.messages
-    .map(
-      (m) =>
-        `<div style="margin:14px 0;padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;background:${m.role === 'User' ? '#f8fafc' : '#ffffff'}">
-        <div style="font-size:11px;font-weight:700;color:#2563eb;margin-bottom:6px">${esc(m.role)}</div>
-        <div style="white-space:pre-wrap;line-height:1.6;font-size:13.5px">${esc(m.content)}</div>
-      </div>`,
-    )
-    .join('')
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(chat.title)}</title></head><body style="max-width:760px;margin:28px auto;font-family:-apple-system,Segoe UI,sans-serif;color:#0f172a">
-    <h1 style="margin:0 0 6px">${esc(chat.title)}</h1>
-    <div style="color:#64748b;font-size:12px;margin-bottom:18px">${esc(chat.platform)} · ${chat.exportedAt.slice(0, 10)}</div>
-    ${bodyHtml}
-    <script>window.onload=()=>window.print()</script>
-  </body></html>`
+function openHtmlInTab(html) {
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
   window.open(URL.createObjectURL(blob), '_blank')
 }
 
-function slug(title) {
-  return (title || 'chat').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 42) || 'chat'
+function getExportOptions() {
+  const customTitle = document.getElementById('customTitleInput').value.trim()
+  const theme = document.getElementById('optTheme').value
+  const pageSize = document.getElementById('optPageSize').value
+  const fontScale = document.getElementById('optFontScale').value
+  const includeThinking = document.getElementById('optThinking').checked
+  const includeMeta = document.getElementById('optMeta').checked
+  const includeToc = document.getElementById('optToc').checked
+  const pageBreakPerTurn = document.getElementById('optPageBreak').checked
+
+  return {
+    customTitle,
+    selectedIds,
+    theme,
+    pageSize,
+    fontScale,
+    includeThinking,
+    includeMeta,
+    includeToc,
+    pageBreakPerTurn,
+  }
+}
+
+function applyTranslations() {
+  const d = getDict(currentLang)
+  document.getElementById('txtSubtitle').textContent = d.subtitle
+  document.getElementById('tabBtnExport').textContent = d.tabExport
+  document.getElementById('txtTabVault').textContent = d.tabVault
+  document.getElementById('tabBtnPro').textContent = isPro ? 'Pro ✓' : d.tabPro
+  document.getElementById('customTitleInput').placeholder = d.customTitlePh
+  document.getElementById('txtSelectMsgs').textContent = d.selectMessages
+  document.getElementById('btnSelAll').textContent = d.selectAll
+  document.getElementById('btnSelAi').textContent = d.selectAiOnly
+  document.getElementById('btnSelNone').textContent = d.selectNone
+  document.getElementById('txtShiftHint').textContent = d.shiftHint
+  document.getElementById('txtPdfStudio').textContent = d.pdfStudio
+  document.getElementById('txtTheme').textContent = d.theme
+  document.getElementById('txtPageSize').textContent = d.pageSize
+  document.getElementById('txtFontScale').textContent = d.fontScale
+  document.getElementById('txtIncludeThinking').textContent = d.includeThinking
+  document.getElementById('txtIncludeMeta').textContent = d.includeMeta
+  document.getElementById('txtIncludeToc').textContent = d.includeToc
+  document.getElementById('txtPageBreak').textContent = d.pageBreak
+  document.getElementById('btnPdf').textContent = d.exportPdf
+  document.getElementById('btnMd').textContent = d.exportMd
+  document.getElementById('btnCopy').textContent = d.copyMd
+  document.getElementById('btnTxt').textContent = d.exportTxt
+  document.getElementById('btnHtml').textContent = isPro ? 'HTML' : d.exportHtml
+  document.getElementById('btnCsv').textContent = isPro ? 'CSV' : d.exportCsv
+  document.getElementById('btnJson').textContent = isPro ? 'JSON' : d.exportJson
+  document.getElementById('folderInput').placeholder = d.folderPh
+  document.getElementById('btnSave').textContent = d.saveVault
+  document.getElementById('searchInput').placeholder = d.searchVaultPh
+  document.getElementById('btnExportAll').textContent = isPro ? 'Backup All' : d.exportAllVault
+  document.getElementById('txtProHeadline').textContent = d.proHeadline
+  document.getElementById('txtProSub').textContent = d.proSub
+  document.getElementById('btnBuyPro').textContent = d.buyProBtn
+  document.getElementById('licenseInput').placeholder = d.licensePh
+  document.getElementById('btnActivate').textContent = d.activateBtn
+  document.getElementById('txtProActiveTitle').textContent = d.proActiveTitle
+  document.getElementById('txtProActiveDesc').textContent = d.proActiveDesc
+
+  const perksEl = document.getElementById('proPerksList')
+  perksEl.innerHTML = d.proPerks.map((p) => `<li>${p}</li>`).join('')
+
+  if (currentChat) {
+    document.getElementById('chatMeta').textContent = fmt(d.msgsDetected, {
+      platform: currentChat.platform,
+      count: currentChat.messages.length,
+    })
+  }
+}
+
+function updatePlanUi() {
+  const badge = document.getElementById('planBadge')
+  const upgradeCard = document.getElementById('proUpgradeCard')
+  const activeCard = document.getElementById('proActiveCard')
+  if (isPro) {
+    badge.textContent = 'Pro'
+    badge.className = 'badge pro'
+    upgradeCard.style.display = 'none'
+    activeCard.style.display = 'block'
+    const mask = activeLicense ? `Key: ${activeLicense.slice(0, 12)}••••` : 'Lifetime Pro'
+    document.getElementById('activeKeyPreview').textContent = mask
+  } else {
+    badge.textContent = `Free (${savedVault.length}/${CHATVAULT_CONFIG.freeVaultLimit})`
+    badge.className = 'badge'
+    upgradeCard.style.display = 'block'
+    activeCard.style.display = 'none'
+  }
+  applyTranslations()
+}
+
+function renderMessagePicker() {
+  const listEl = document.getElementById('msgList')
+  const countEl = document.getElementById('selectedCount')
+  if (!currentChat?.messages?.length) {
+    listEl.innerHTML = ''
+    countEl.textContent = '0'
+    return
+  }
+
+  countEl.textContent = `${selectedIds.size}/${currentChat.messages.length}`
+  listEl.innerHTML = ''
+
+  currentChat.messages.forEach((m, idx) => {
+    const id = m.id ?? idx
+    const row = document.createElement('label')
+    row.className = 'msg-row'
+
+    const cb = document.createElement('input')
+    cb.type = 'checkbox'
+    cb.checked = selectedIds.has(id)
+    cb.addEventListener('click', (e) => {
+      if (e.shiftKey && lastClickedIdx !== null) {
+        const start = Math.min(lastClickedIdx, idx)
+        const end = Math.max(lastClickedIdx, idx)
+        for (let k = start; k <= end; k++) {
+          const kid = currentChat.messages[k].id ?? k
+          if (cb.checked) selectedIds.add(kid)
+          else selectedIds.delete(kid)
+        }
+        renderMessagePicker()
+      } else {
+        if (cb.checked) selectedIds.add(id)
+        else selectedIds.delete(id)
+        countEl.textContent = `${selectedIds.size}/${currentChat.messages.length}`
+      }
+      lastClickedIdx = idx
+    })
+
+    const roleTag = document.createElement('span')
+    roleTag.className = `role-tag ${m.role === 'User' ? 'role-user' : 'role-ai'}`
+    roleTag.textContent = m.role === 'User' ? 'You' : 'AI'
+
+    const preview = document.createElement('span')
+    preview.className = 'msg-preview'
+    preview.textContent = (m.content || m.thinking || '').replace(/\s+/g, ' ').slice(0, 70)
+
+    row.append(cb, roleTag, preview)
+    if (m.thinking) {
+      const tp = document.createElement('span')
+      tp.className = 'think-pill'
+      tp.title = 'Contains Thinking / Reasoning block'
+      tp.textContent = '🧠'
+      row.append(tp)
+    }
+    listEl.append(row)
+  })
 }
 
 function renderVault(filter = '') {
+  const d = getDict(currentLang)
   const q = filter.trim().toLowerCase()
   const list = document.getElementById('vaultList')
   document.getElementById('vaultCount').textContent = String(savedVault.length)
-  const items = savedVault.filter(
-    (c) =>
-      !q ||
-      c.title.toLowerCase().includes(q) ||
-      (c.folder || '').toLowerCase().includes(q) ||
-      c.platform.toLowerCase().includes(q),
-  )
+
+  const items = savedVault.filter((c) => {
+    if (!q) return true
+    if ((c.title || '').toLowerCase().includes(q)) return true
+    if ((c.folder || '').toLowerCase().includes(q)) return true
+    if ((c.platform || '').toLowerCase().includes(q)) return true
+    return (c.messages || []).some((m) => (m.content || '').toLowerCase().includes(q))
+  })
 
   if (!items.length) {
-    list.innerHTML = '<div class="sub">No saved conversations yet.</div>'
+    list.innerHTML = `<div class="hint" style="padding:12px;text-align:center">${d.vaultEmpty}</div>`
     return
   }
 
@@ -210,127 +271,245 @@ function renderVault(filter = '') {
   for (const item of items) {
     const row = document.createElement('div')
     row.className = 'vault-item'
-    const left = document.createElement('div')
-    left.innerHTML = `<div class="vault-title">${item.title}</div><div class="vault-meta">${item.platform} · ${item.folder || 'General'} · ${item.messages.length} msgs</div>`
-    const actions = document.createElement('div')
-    actions.style.display = 'flex'
-    actions.style.gap = '4px'
 
-    const dl = document.createElement('button')
-    dl.className = 'btn'
-    dl.textContent = '.md'
-    dl.onclick = () => downloadFile(toMarkdown(item), `${slug(item.title)}.md`, 'text/markdown')
+    const info = document.createElement('div')
+    info.className = 'vault-info'
+    const titleEl = document.createElement('div')
+    titleEl.className = 'vault-title'
+    titleEl.textContent = item.title || 'Untitled Chat'
+    const metaEl = document.createElement('div')
+    metaEl.className = 'vault-meta'
+    metaEl.textContent = `${item.platform} · ${item.folder || 'General'} · ${(item.messages || []).length} msgs`
+    info.append(titleEl, metaEl)
 
-    const del = document.createElement('button')
-    del.className = 'btn'
-    del.textContent = '×'
-    del.onclick = async () => {
+    const btns = document.createElement('div')
+    btns.className = 'vault-btns'
+
+    const mdBtn = document.createElement('button')
+    mdBtn.className = 'btn btn-sm'
+    mdBtn.textContent = 'MD'
+    mdBtn.onclick = () => downloadBlob(toMarkdown(item, { includeThinking: true }), `${slugify(item.title)}.md`, 'text/markdown;charset=utf-8')
+
+    const pdfBtn = document.createElement('button')
+    pdfBtn.className = 'btn btn-sm'
+    pdfBtn.textContent = 'PDF'
+    pdfBtn.onclick = () => openHtmlInTab(buildPublicationHtml(item, { autoPrint: true, includeThinking: true }))
+
+    const delBtn = document.createElement('button')
+    delBtn.className = 'btn btn-sm'
+    delBtn.textContent = '×'
+    delBtn.onclick = async () => {
       savedVault = savedVault.filter((x) => x.id !== item.id)
       await chrome.storage.local.set({ chatvault_items: savedVault })
+      updatePlanUi()
       renderVault(document.getElementById('searchInput').value)
     }
 
-    actions.append(dl, del)
-    row.append(left, actions)
+    btns.append(mdBtn, pdfBtn, delBtn)
+    row.append(info, btns)
     list.append(row)
   }
 }
 
-function updatePlanUi() {
-  const badge = document.getElementById('planBadge')
-  const proBox = document.getElementById('proBox')
-  if (isPro) {
-    badge.textContent = 'Pro'
-    badge.className = 'badge pro'
-    proBox.style.display = 'none'
-  } else {
-    badge.textContent = `Free (${savedVault.length}/${FREE_VAULT_LIMIT})`
-    badge.className = 'badge'
-  }
+function setExportEnabled(enabled) {
+  ;['btnPdf', 'btnMd', 'btnCopy', 'btnTxt', 'btnHtml', 'btnCsv', 'btnJson', 'btnSave', 'customTitleInput'].forEach(
+    (id) => {
+      document.getElementById(id).disabled = !enabled
+    },
+  )
 }
 
 async function init() {
-  const stored = await chrome.storage.local.get(['chatvault_items', 'chatvault_license'])
+  const stored = await chrome.storage.local.get([
+    'chatvault_items',
+    'chatvault_license',
+    'chatvault_pro_verified',
+    'chatvault_lang',
+  ])
   savedVault = Array.isArray(stored.chatvault_items) ? stored.chatvault_items : []
-  isPro = Boolean(stored.chatvault_license && verifyLicense(stored.chatvault_license))
+  activeLicense = stored.chatvault_license || ''
+  isPro = Boolean(stored.chatvault_pro_verified || (activeLicense && verifyOfflineLicense(activeLicense)))
+  currentLang = stored.chatvault_lang || detectDefaultLang()
+
+  // Populate language selector
+  const langSelect = document.getElementById('langSelect')
+  langSelect.innerHTML = UI_LANGUAGES.map((l) => `<option value="${l.code}">${l.label}</option>`).join('')
+  langSelect.value = currentLang
+  langSelect.onchange = async () => {
+    currentLang = langSelect.value
+    await chrome.storage.local.set({ chatvault_lang: currentLang })
+    applyTranslations()
+    renderVault(document.getElementById('searchInput').value)
+  }
+
+  // Tab switching
+  document.querySelectorAll('.tab').forEach((btn) => {
+    btn.onclick = () => switchTab(btn.dataset.tab)
+  })
+
   updatePlanUi()
   renderVault()
 
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+  // Extract active tab chat
+  const d = getDict(currentLang)
   const meta = document.getElementById('chatMeta')
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   if (!tab?.id || !tab.url || !/^https?:\/\//i.test(tab.url)) {
-    meta.textContent = 'Open a conversation on ChatGPT, Gemini, Claude, or DeepSeek to export.'
-    return
-  }
-
-  try {
-    const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: extractChatFromPage,
-    })
-    const data = results?.[0]?.result
-    if (data?.messages?.length > 0) {
-      currentChat = data
-      meta.textContent = `${currentChat.platform} · "${currentChat.title}" (${currentChat.messages.length} messages detected)`
-      document.getElementById('btnMd').disabled = false
-      document.getElementById('btnPdf').disabled = false
-      document.getElementById('btnJson').disabled = false
-      document.getElementById('btnSave').disabled = false
-    } else {
-      meta.textContent =
-        'No conversation messages detected yet. Start or open a chat on ChatGPT, Gemini, Claude, or DeepSeek.'
+    meta.textContent = d.openSupported
+    document.getElementById('pickerCard').style.display = 'none'
+  } else {
+    try {
+      const results = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: extractRichChatFromPage,
+      })
+      const data = results?.[0]?.result
+      if (data?.messages?.length > 0) {
+        currentChat = data
+        selectedIds = new Set(data.messages.map((m, i) => m.id ?? i))
+        document.getElementById('customTitleInput').value = data.title
+        meta.textContent = fmt(getDict(currentLang).msgsDetected, {
+          platform: data.platform,
+          count: data.messages.length,
+        })
+        setExportEnabled(true)
+        renderMessagePicker()
+      } else {
+        meta.textContent = getDict(currentLang).noMessages
+        document.getElementById('pickerCard').style.display = 'none'
+      }
+    } catch {
+      meta.textContent = getDict(currentLang).openSupported
+      document.getElementById('pickerCard').style.display = 'none'
     }
-  } catch (err) {
-    meta.textContent = `Unable to read this page (${err?.message || 'unsupported page'}). Open ChatGPT, Gemini, Claude, or DeepSeek.`
   }
 
+  // Selection shortcuts
+  document.getElementById('btnSelAll').onclick = () => {
+    if (!currentChat) return
+    selectedIds = new Set(currentChat.messages.map((m, i) => m.id ?? i))
+    renderMessagePicker()
+  }
+  document.getElementById('btnSelAi').onclick = () => {
+    if (!currentChat) return
+    selectedIds = new Set(currentChat.messages.filter((m) => m.role === 'Assistant').map((m, i) => m.id ?? i))
+    renderMessagePicker()
+  }
+  document.getElementById('btnSelNone').onclick = () => {
+    selectedIds = new Set()
+    renderMessagePicker()
+  }
+
+  // Export handlers
   document.getElementById('btnMd').onclick = () => {
-    if (!currentChat) return
-    downloadFile(toMarkdown(currentChat), `${slug(currentChat.title)}.md`, 'text/markdown;charset=utf-8')
+    if (!currentChat || selectedIds.size === 0) return
+    const opts = getExportOptions()
+    downloadBlob(toMarkdown(currentChat, opts), `${slugify(opts.customTitle || currentChat.title)}.md`, 'text/markdown;charset=utf-8')
   }
+
+  document.getElementById('btnCopy').onclick = async () => {
+    if (!currentChat || selectedIds.size === 0) return
+    const md = toMarkdown(currentChat, getExportOptions())
+    await navigator.clipboard.writeText(md)
+    showToast(getDict(currentLang).copied)
+  }
+
+  document.getElementById('btnTxt').onclick = () => {
+    if (!currentChat || selectedIds.size === 0) return
+    const opts = getExportOptions()
+    downloadBlob(toTxt(currentChat, opts), `${slugify(opts.customTitle || currentChat.title)}.txt`, 'text/plain;charset=utf-8')
+  }
+
   document.getElementById('btnPdf').onclick = () => {
-    if (!currentChat) return
-    openPrintablePdf(currentChat)
-  }
-  document.getElementById('btnJson').onclick = () => {
-    if (!currentChat) return
-    if (!isPro) {
-      document.getElementById('licenseMsg').textContent =
-        'JSON export is a Pro feature. Activate a license key below.'
+    if (!currentChat || selectedIds.size === 0) return
+    const opts = getExportOptions()
+    if (!isPro && (opts.theme !== 'light' || opts.includeToc || opts.pageBreakPerTurn)) {
+      requirePro('PDF Studio Pro Themes / TOC / Page Breaks')
       return
     }
-    downloadFile(
-      JSON.stringify(currentChat, null, 2),
-      `${slug(currentChat.title)}.json`,
-      'application/json;charset=utf-8',
+    openHtmlInTab(buildPublicationHtml(currentChat, { ...opts, autoPrint: true }))
+  }
+
+  document.getElementById('btnHtml').onclick = () => {
+    if (!currentChat || selectedIds.size === 0) return
+    if (!requirePro('Styled HTML Export')) return
+    const opts = getExportOptions()
+    downloadBlob(
+      buildPublicationHtml(currentChat, { ...opts, autoPrint: false }),
+      `${slugify(opts.customTitle || currentChat.title)}.html`,
+      'text/html;charset=utf-8',
     )
   }
+
+  document.getElementById('btnCsv').onclick = () => {
+    if (!currentChat || selectedIds.size === 0) return
+    if (!requirePro('CSV Export')) return
+    const opts = getExportOptions()
+    downloadBlob(toCsv(currentChat, opts), `${slugify(opts.customTitle || currentChat.title)}.csv`, 'text/csv;charset=utf-8')
+  }
+
+  document.getElementById('btnJson').onclick = () => {
+    if (!currentChat || selectedIds.size === 0) return
+    if (!requirePro('Structured JSON Export')) return
+    const opts = getExportOptions()
+    downloadBlob(toJson(currentChat, opts), `${slugify(opts.customTitle || currentChat.title)}.json`, 'application/json;charset=utf-8')
+  }
+
   document.getElementById('btnSave').onclick = async () => {
-    if (!currentChat) return
-    if (!isPro && savedVault.length >= FREE_VAULT_LIMIT) {
-      document.getElementById('licenseMsg').textContent =
-        `Free Vault limit (${FREE_VAULT_LIMIT}) reached. Unlock Pro for unlimited saves.`
+    if (!currentChat || selectedIds.size === 0) return
+    if (!isPro && savedVault.length >= CHATVAULT_CONFIG.freeVaultLimit) {
+      showToast(fmt(getDict(currentLang).freeLimitMsg, { limit: CHATVAULT_CONFIG.freeVaultLimit }))
+      switchTab('pro')
       return
     }
+    const opts = getExportOptions()
     const folder = document.getElementById('folderInput').value.trim() || 'General'
-    const entry = { ...currentChat, id: `cv-${Date.now()}`, folder }
+    const filteredMsgs = currentChat.messages.filter((m, idx) => selectedIds.has(m.id ?? idx))
+    const entry = {
+      ...currentChat,
+      title: opts.customTitle || currentChat.title,
+      messages: filteredMsgs,
+      id: `cv-${Date.now()}`,
+      folder,
+    }
     savedVault = [entry, ...savedVault]
     await chrome.storage.local.set({ chatvault_items: savedVault })
     document.getElementById('folderInput').value = ''
     updatePlanUi()
     renderVault(document.getElementById('searchInput').value)
+    showToast(getDict(currentLang).savedOk)
   }
+
+  // Vault search & backup
   document.getElementById('searchInput').oninput = (e) => renderVault(e.target.value)
+  document.getElementById('btnExportAll').onclick = () => {
+    if (!requirePro('Full Vault Backup')) return
+    if (!savedVault.length) return
+    const payload = JSON.stringify({ exportedAt: new Date().toISOString(), count: savedVault.length, vault: savedVault }, null, 2)
+    downloadBlob(payload, `chatvault-full-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json;charset=utf-8')
+  }
+
+  // Pro checkout & activation
+  document.getElementById('btnBuyPro').onclick = () => {
+    chrome.tabs.create({ url: CHATVAULT_CONFIG.checkoutUrl })
+  }
+
   document.getElementById('btnActivate').onclick = async () => {
-    const code = document.getElementById('licenseInput').value.trim().toUpperCase()
-    const msg = document.getElementById('licenseMsg')
-    if (!verifyLicense(code)) {
-      msg.textContent = 'Invalid license key. Please check your purchase email.'
+    const rawKey = document.getElementById('licenseInput').value.trim()
+    const msgEl = document.getElementById('licenseMsg')
+    const btn = document.getElementById('btnActivate')
+    btn.disabled = true
+    const result = await verifyLicenseOnlineOrOffline(rawKey)
+    btn.disabled = false
+    if (!result.ok) {
+      msgEl.textContent = result.reason || getDict(currentLang).invalidKeyMsg
       return
     }
     isPro = true
-    await chrome.storage.local.set({ chatvault_license: code })
-    msg.textContent = 'Pro unlocked!'
+    activeLicense = rawKey
+    await chrome.storage.local.set({ chatvault_license: rawKey, chatvault_pro_verified: true })
+    msgEl.textContent = getDict(currentLang).activatedMsg
+    showToast(getDict(currentLang).activatedMsg)
     updatePlanUi()
   }
 }

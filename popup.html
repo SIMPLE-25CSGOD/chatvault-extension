@@ -7,52 +7,143 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <div class="wrap">
-      <header class="head">
+    <div class="app">
+      <header class="header">
         <div class="brand">
           <div class="logo">CV</div>
           <div>
-            <div class="title">ChatVault</div>
-            <div class="sub">Export & Vault AI Conversations</div>
+            <div class="brand-title">ChatVault <span class="ver">2.0</span></div>
+            <div id="txtSubtitle" class="brand-sub">Multi-AI Exporter & Local Vault</div>
           </div>
         </div>
-        <span id="planBadge" class="badge">Free</span>
+        <div class="header-right">
+          <select id="langSelect" class="lang-select" aria-label="Language"></select>
+          <span id="planBadge" class="badge">Free</span>
+        </div>
       </header>
 
-      <section class="panel" id="currentPanel">
-        <div class="panel-title">Current Tab</div>
-        <div id="chatMeta" class="meta">Detecting conversation...</div>
-        <div class="btn-row">
-          <button id="btnMd" class="btn primary" disabled>Export .md</button>
-          <button id="btnPdf" class="btn" disabled>Print / PDF</button>
-          <button id="btnJson" class="btn" disabled>JSON</button>
-        </div>
-        <div class="save-row">
-          <input id="folderInput" type="text" placeholder="Folder tag (e.g. Research, Study)" />
-          <button id="btnSave" class="btn accent" disabled>Save to Vault</button>
-        </div>
-      </section>
+      <nav class="tabs" role="tablist">
+        <button id="tabBtnExport" class="tab active" data-tab="export" role="tab">Export</button>
+        <button id="tabBtnVault" class="tab" data-tab="vault" role="tab">
+          <span id="txtTabVault">Vault</span> (<span id="vaultCount">0</span>)
+        </button>
+        <button id="tabBtnPro" class="tab tab-pro" data-tab="pro" role="tab">Pro $2.99</button>
+      </nav>
 
-      <section class="panel">
-        <div class="vault-head">
-          <div class="panel-title">Saved Vault (<span id="vaultCount">0</span>)</div>
-          <input id="searchInput" type="search" placeholder="Search saved chats..." />
-        </div>
-        <div id="vaultList" class="vault-list"></div>
-      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-      <section class="panel pro-box" id="proBox">
-        <div class="panel-title">Unlock ChatVault Pro ($9.9 Lifetime)</div>
-        <div class="sub" style="margin-bottom: 8px">
-          Unlimited Vault saves, JSON & Notion-ready exports across ChatGPT, Gemini, Claude & DeepSeek.
-        </div>
-        <div class="save-row">
-          <input id="licenseInput" type="text" placeholder="CVLT-PRO-XXXX-YYYY" />
-          <button id="btnActivate" class="btn pro">Activate</button>
-        </div>
-        <div id="licenseMsg" class="sub" style="margin-top: 6px"></div>
-      </section>
+      <!-- TAB 1: EXPORT -->
+      <main id="panelExport" class="tab-panel active">
+        <section class="card">
+          <div id="chatMeta" class="meta">Scanning current tab for AI conversation...</div>
+          <input id="customTitleInput" type="text" class="input" placeholder="Custom export title..." disabled />
+        </section>
+
+        <section class="card" id="pickerCard">
+          <div class="row-between">
+            <div class="card-title"><span id="txtSelectMsgs">Select messages</span> (<span id="selectedCount">0</span>)</div>
+            <div class="mini-actions">
+              <button id="btnSelAll" class="chip-btn" type="button">All</button>
+              <button id="btnSelAi" class="chip-btn" type="button">AI Only</button>
+              <button id="btnSelNone" class="chip-btn" type="button">None</button>
+            </div>
+          </div>
+          <div id="msgList" class="msg-list"></div>
+          <div id="txtShiftHint" class="hint">Tip: Shift+Click to select a range</div>
+        </section>
+
+        <section class="card">
+          <details id="studioDetails" open>
+            <summary id="txtPdfStudio" class="card-title summary-toggle">PDF & Export Settings</summary>
+            <div class="settings-grid">
+              <label class="field">
+                <span id="txtTheme">Theme</span>
+                <select id="optTheme" class="select">
+                  <option value="light">Light (Free)</option>
+                  <option value="sepia">Sepia Paper (Pro)</option>
+                  <option value="dark">Dark Geek (Pro)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span id="txtPageSize">Page</span>
+                <select id="optPageSize" class="select">
+                  <option value="A4">A4</option>
+                  <option value="Letter">Letter</option>
+                </select>
+              </label>
+              <label class="field">
+                <span id="txtFontScale">Font</span>
+                <select id="optFontScale" class="select">
+                  <option value="sm">Small</option>
+                  <option value="md" selected>Medium</option>
+                  <option value="lg">Large</option>
+                </select>
+              </label>
+            </div>
+            <div class="toggles">
+              <label class="check-row"><input id="optThinking" type="checkbox" checked /> <span id="txtIncludeThinking">Include Thinking / Reasoning</span></label>
+              <label class="check-row"><input id="optMeta" type="checkbox" checked /> <span id="txtIncludeMeta">Header & Timestamp</span></label>
+              <label class="check-row"><input id="optToc" type="checkbox" /> <span id="txtIncludeToc">Table of Contents (Pro)</span></label>
+              <label class="check-row"><input id="optPageBreak" type="checkbox" /> <span id="txtPageBreak">Page Break / Turn (Pro)</span></label>
+            </div>
+          </details>
+        </section>
+
+        <section class="card">
+          <div class="primary-grid">
+            <button id="btnPdf" class="btn btn-primary" disabled>Export PDF</button>
+            <button id="btnMd" class="btn btn-dark" disabled>Markdown</button>
+            <button id="btnCopy" class="btn" disabled>Copy MD</button>
+          </div>
+          <div class="secondary-grid">
+            <button id="btnTxt" class="btn btn-sm" disabled>TXT</button>
+            <button id="btnHtml" class="btn btn-sm btn-pro-outline" disabled>HTML (Pro)</button>
+            <button id="btnCsv" class="btn btn-sm btn-pro-outline" disabled>CSV (Pro)</button>
+            <button id="btnJson" class="btn btn-sm btn-pro-outline" disabled>JSON (Pro)</button>
+          </div>
+          <div class="save-row">
+            <input id="folderInput" type="text" class="input" placeholder="Folder tag (Research, Coding...)" />
+            <button id="btnSave" class="btn btn-teal" disabled>Save to Vault</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- TAB 2: VAULT -->
+      <main id="panelVault" class="tab-panel">
+        <section class="card">
+          <div class="save-row" style="margin-bottom: 8px">
+            <input id="searchInput" type="search" class="input" placeholder="Search titles, folders & message text..." />
+            <button id="btnExportAll" class="btn btn-sm btn-pro-outline" type="button">Backup All (Pro)</button>
+          </div>
+          <div id="vaultList" class="vault-list"></div>
+        </section>
+      </main>
+
+      <!-- TAB 3: PRO -->
+      <main id="panelPro" class="tab-panel">
+        <section class="card pro-hero" id="proUpgradeCard">
+          <div class="pro-pill">NO SUBSCRIPTION · ONE-TIME LIFETIME</div>
+          <h2 id="txtProHeadline" class="pro-title">ChatVault Pro — $2.99 Lifetime</h2>
+          <p id="txtProSub" class="pro-sub">One-time payment. No monthly subscription. Unlocks everything forever across all 5 AI platforms.</p>
+          <ul id="proPerksList" class="pro-perks"></ul>
+          <button id="btnBuyPro" class="btn btn-gold btn-full" type="button">Get Lifetime Pro ($2.99)</button>
+          <div class="divider"><span>Already have a license key?</span></div>
+          <div class="save-row">
+            <input id="licenseInput" type="text" class="input" placeholder="Paste License Key (Creem or CVLT-PRO-...)" />
+            <button id="btnActivate" class="btn btn-dark" type="button">Activate</button>
+          </div>
+          <div id="licenseMsg" class="hint" style="margin-top: 6px"></div>
+        </section>
+
+        <section class="card pro-active" id="proActiveCard" style="display: none">
+          <div class="pro-pill pro-pill-green">LIFETIME LICENSE VERIFIED</div>
+          <h2 id="txtProActiveTitle" class="pro-title">ChatVault Pro Active (Lifetime)</h2>
+          <p id="txtProActiveDesc" class="pro-sub">Thank you for supporting indie software!</p>
+          <div id="activeKeyPreview" class="hint"></div>
+        </section>
+      </main>
     </div>
-    <script src="popup.js"></script>
+
+    <script type="module" src="popup.js"></script>
   </body>
 </html>

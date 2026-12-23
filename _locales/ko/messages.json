@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "ChatVault — ChatGPT·Claude·Gemini·DeepSeek PDF 및 MD 내보내기"
+  },
+  "extDesc": {
+    "message": "ChatGPT, Claude, Gemini, DeepSeek 대화를 PDF, Markdown, HTML, TXT, CSV, JSON으로 내보내고 로컬에 안전하게 보관하세요."
+  },
+  "extTitle": {
+    "message": "ChatVault — AI 대화 내보내기 및 보관함"
+  }
+}

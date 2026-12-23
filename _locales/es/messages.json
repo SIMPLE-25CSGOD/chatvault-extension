@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "ChatVault — Exportar ChatGPT, Claude, Gemini y DeepSeek a PDF y MD"
+  },
+  "extDesc": {
+    "message": "Exporta chats de ChatGPT, Claude, Gemini y DeepSeek a PDF, Markdown, HTML, TXT, CSV o JSON con selección y archivo local."
+  },
+  "extTitle": {
+    "message": "ChatVault — Exportador de chats IA"
+  }
+}

@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "ChatVault — AI Chat Exporter & Knowledge Vault",
+  "default_locale": "en",
+  "name": "__MSG_extName__",
   "short_name": "ChatVault",
-  "version": "1.0.2",
-  "description": "Export ChatGPT, Gemini, Claude & DeepSeek chats to Markdown, PDF, or JSON in one click, with a local searchable vault.",
+  "version": "2.0.0",
+  "description": "__MSG_extDesc__",
   "permissions": ["activeTab", "scripting", "storage"],
   "icons": {
     "16": "icons/icon16.png",
@@ -13,7 +14,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "ChatVault — Export & Save AI Chat",
+    "default_title": "__MSG_extTitle__",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

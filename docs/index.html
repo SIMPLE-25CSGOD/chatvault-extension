@@ -1,83 +1,264 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ChatVault — Export ChatGPT, Gemini, Claude & DeepSeek to Markdown & PDF</title>
-    <style>
-      body {
-        margin: 0;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        color: #0f172a;
-        background: #f8fafc;
-      }
-      .hero {
-        max-width: 820px;
-        margin: 0 auto;
-        padding: 72px 20px 48px;
-        text-align: center;
-      }
-      h1 { font-size: 40px; letter-spacing: -0.02em; margin: 0 0 14px; }
-      p { font-size: 17px; color: #475569; line-height: 1.65; max-width: 620px; margin: 0 auto 28px; }
-      .cta {
-        display: inline-block;
-        background: #2563eb;
-        color: #fff;
-        text-decoration: none;
-        padding: 12px 24px;
-        border-radius: 10px;
-        font-weight: 600;
-        margin: 0 6px;
-      }
-      .cta.secondary { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
-      .grid {
-        max-width: 860px;
-        margin: 0 auto 60px;
-        padding: 0 20px;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 16px;
-      }
-      .card {
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        padding: 20px;
-      }
-      .card h3 { margin: 0 0 8px; font-size: 16px; }
-      .card p { font-size: 14px; margin: 0; text-align: left; }
-      footer { text-align: center; padding: 24px; font-size: 13px; color: #64748b; }
-      footer a { color: #2563eb; }
-    </style>
-  </head>
-  <body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatVault — Export ChatGPT, Claude, Gemini & DeepSeek to PDF, Markdown & More</title>
+  <meta name="description" content="Export ChatGPT, Claude, Gemini, DeepSeek & Grok conversations to publication-grade PDF, Markdown, HTML, TXT, CSV or JSON. Selective export, LaTeX math, thinking blocks, 10 languages, $2.99 lifetime Pro." />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface2: #1e293b;
+      --border: #243045;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #14b8a6;
+      --accent2: #3b82f6;
+      --gold: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Inter, sans-serif;
+      background: radial-gradient(circle at 18% 0%, #132a3a 0%, var(--bg) 48%);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 0 22px; }
+
+    .nav {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(11, 17, 32, 0.85); backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .nav-inner { display: flex; justify-content: space-between; align-items: center; min-height: 66px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: grid; place-items: center; font-size: 13px; color: #04131c; font-weight: 900;
+    }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
+    .nav-links a:hover { color: #fff; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 20px; border-radius: 10px; font-weight: 700; font-size: 14.5px;
+      border: 1px solid transparent; cursor: pointer; transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), #0d9488); color: #042022; }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1002; }
+    .btn-ghost { background: rgba(255,255,255,0.05); border-color: var(--border); color: var(--ink); }
+    .btn-sm { padding: 7px 13px; font-size: 13px; }
+
+    .hero { text-align: center; padding: 72px 0 48px; }
+    .pill {
+      display: inline-block; padding: 5px 14px; border-radius: 999px;
+      background: rgba(20, 184, 166, 0.14); border: 1px solid rgba(20, 184, 166, 0.35);
+      color: #5eead4; font-size: 12.5px; font-weight: 700; margin-bottom: 18px;
+    }
+    .hero h1 {
+      margin: 0 auto 16px; max-width: 820px;
+      font-size: clamp(32px, 5vw, 52px); line-height: 1.12; letter-spacing: -0.03em;
+    }
+    .grad { background: linear-gradient(90deg, #5eead4, #60a5fa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero p { max-width: 680px; margin: 0 auto 28px; color: var(--muted); font-size: 17px; }
+    .hero-cta { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+
+    .platforms {
+      display: flex; justify-content: center; flex-wrap: wrap; gap: 10px;
+      margin-top: 34px;
+    }
+    .plat-chip {
+      padding: 6px 14px; border-radius: 999px; background: var(--surface);
+      border: 1px solid var(--border); font-size: 13px; font-weight: 600; color: #cbd5e1;
+    }
+
+    section { padding: 52px 0; }
+    .sec-title { text-align: center; font-size: 30px; margin: 0 0 10px; letter-spacing: -0.02em; }
+    .sec-sub { text-align: center; color: var(--muted); max-width: 620px; margin: 0 auto 34px; font-size: 15.5px; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 17px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .icon-box {
+      width: 38px; height: 38px; border-radius: 10px; background: rgba(20, 184, 166, 0.14);
+      color: #5eead4; display: grid; place-items: center; font-weight: 800; margin-bottom: 12px;
+    }
+
+    .pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; max-width: 780px; margin: 0 auto; }
+    .price-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; }
+    .price-card.featured {
+      border-color: rgba(245, 158, 11, 0.65);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.1) 0%, var(--surface) 45%);
+      position: relative;
+    }
+    .best-tag {
+      position: absolute; top: -12px; right: 20px; background: var(--gold); color: #1c1002;
+      font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px; letter-spacing: 0.04em;
+    }
+    .price-amt { font-size: 42px; font-weight: 900; margin: 10px 0 4px; letter-spacing: -0.03em; }
+    .price-note { color: var(--muted); font-size: 13.5px; margin-bottom: 18px; }
+    .strike { text-decoration: line-through; color: #64748b; font-size: 20px; margin-right: 6px; font-weight: 600; }
+    .checklist { list-style: none; padding: 0; margin: 0 0 24px; display: flex; flex-direction: column; gap: 9px; font-size: 14px; color: #e2e8f0; flex: 1; }
+    .checklist li::before { content: "✓ "; color: #2dd4bf; font-weight: 900; margin-right: 4px; }
+
+    .faq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .footer {
+      border-top: 1px solid var(--border); padding: 28px 0 44px;
+      color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <div class="brand">
+        <div class="logo">CV</div>
+        <span>ChatVault</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing ($2.99)</a>
+        <a href="#faq">FAQ</a>
+        <a href="./privacy.html">Privacy</a>
+        <a class="btn btn-primary btn-sm" href="https://chromewebstore.google.com/detail/naagipbcnhfdbdhmbdhiejgpfcealkfk" target="_blank" rel="noopener">Add to Chrome</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
     <section class="hero">
-      <h1>ChatVault</h1>
+      <div class="pill">v2.0 · 10 Languages · 100% Local &amp; Privacy-First · No Subscription</div>
+      <h1>Export every AI chat to <span class="grad">beautiful PDF, Markdown &amp; more</span>.</h1>
       <p>
-        One-click export conversations from ChatGPT, Gemini, Claude, and DeepSeek to clean
-        Markdown, Printable PDF, or JSON — plus a 100% local searchable knowledge vault.
+        Stop paying $9/month for single-platform exporters. ChatVault works across ChatGPT, Claude, Gemini, DeepSeek, and Grok — with selective message export, LaTeX math, Thinking blocks, publication-grade PDF themes, and a local searchable vault.
       </p>
-      <a class="cta" href="https://github.com/SIMPLE-25CSGOD/chatvault-extension">View on GitHub</a>
-      <a class="cta secondary" href="./privacy.html">Privacy Policy</a>
-    </section>
-
-    <section class="grid">
-      <div class="card">
-        <h3>Clean Markdown & Code Blocks</h3>
-        <p>Preserves fenced code blocks, language tags, and turn structure ready for Obsidian or Notion.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/naagipbcnhfdbdhmbdhiejgpfcealkfk" target="_blank" rel="noopener">Install Free on Chrome Web Store</a>
+        <a class="btn btn-gold" href="#pricing">Unlock Lifetime Pro — $2.99</a>
       </div>
-      <div class="card">
-        <h3>Printable PDF & JSON</h3>
-        <p>Generate clean print-ready PDFs or structured JSON archives in a single click.</p>
-      </div>
-      <div class="card">
-        <h3>100% Local & Private</h3>
-        <p>Zero external servers, zero tracking. Every saved conversation stays safely in your browser.</p>
+      <div class="platforms">
+        <span class="plat-chip">ChatGPT (o1/o3/Canvas)</span>
+        <span class="plat-chip">Claude (Artifacts &amp; Thinking)</span>
+        <span class="plat-chip">Google Gemini</span>
+        <span class="plat-chip">DeepSeek R1</span>
+        <span class="plat-chip">Grok &amp; Perplexity</span>
+        <span class="plat-chip">10 UI Languages</span>
       </div>
     </section>
 
-    <footer>
-      © 2026 ChatVault · <a href="./privacy.html">Privacy Policy</a>
-    </footer>
-  </body>
+    <section id="features">
+      <h2 class="sec-title">Built to outperform bloated monthly exporters</h2>
+      <p class="sec-sub">Everything runs locally inside your Chrome browser. Zero external servers, zero account sign-up, zero conversation tracking.</p>
+      <div class="grid-3">
+        <div class="card">
+          <div class="icon-box">PDF</div>
+          <h3>Publication-Grade PDF Studio</h3>
+          <p>Choose Light, Sepia Paper, or Dark Geek themes, A4 or Letter size, font scaling, auto Table of Contents, page breaks per turn, and crisp CJK font rendering.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">☑</div>
+          <h3>Selective Export + Shift+Click</h3>
+          <p>Never export 50 noisy turns when you only need 3 answers. Pick exact messages, toggle "AI Only", or hold Shift+Click to grab any range instantly.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">∑</div>
+          <h3>Math, Tables &amp; Thinking Blocks</h3>
+          <p>Preserves KaTeX/MathJax LaTeX equations, GFM tables, clean syntax-labeled code blocks, and DeepSeek/ChatGPT/Claude reasoning blocks with a 1-click toggle.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">6×</div>
+          <h3>6 Clean Export Formats</h3>
+          <p>Export to Markdown (.md), styled PDF, standalone HTML, TXT, CSV, and structured JSON — or copy Notion/Obsidian-ready Markdown in one click.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">⌘</div>
+          <h3>Full-Text Local Knowledge Vault</h3>
+          <p>Organize your best prompts and research into local folders and full-text search across every saved conversation right from the Chrome toolbar.</p>
+        </div>
+        <div class="card">
+          <div class="icon-box">🌐</div>
+          <h3>10 Global Languages</h3>
+          <p>Native interface and Chrome Web Store support in English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português, and Русский.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <h2 class="sec-title">Simple, honest pricing. Zero subscriptions.</h2>
+      <p class="sec-sub">Other exporters charge $5–$9 every month for a single AI platform. Pay once, own ChatVault Pro forever.</p>
+      <div class="pricing-grid">
+        <div class="price-card">
+          <h3>Free Forever</h3>
+          <div class="price-amt">$0</div>
+          <div class="price-note">No account required. Works immediately.</div>
+          <ul class="checklist">
+            <li>Unlimited Markdown (.md), Basic PDF &amp; TXT exports</li>
+            <li>One-click Copy Markdown to clipboard</li>
+            <li>All 5 AI platforms + 10 interface languages</li>
+            <li>Selective message picker (Shift+Click)</li>
+            <li>LaTeX formulas, tables &amp; Thinking toggle</li>
+            <li>Up to 10 conversations in Local Vault</li>
+          </ul>
+          <a class="btn btn-ghost" href="https://chromewebstore.google.com/detail/naagipbcnhfdbdhmbdhiejgpfcealkfk" target="_blank" rel="noopener">Install Free Extension</a>
+        </div>
+
+        <div class="price-card featured">
+          <div class="best-tag">EARLY BIRD · LIFETIME</div>
+          <h3>ChatVault Pro</h3>
+          <div class="price-amt"><span class="strike">$9.99</span>$2.99</div>
+          <div class="price-note">One-time payment. Lifetime updates. No recurring billing.</div>
+          <ul class="checklist">
+            <li>Everything in Free, forever</li>
+            <li>PDF Studio Pro: Dark &amp; Sepia themes, Table of Contents, Page Break per turn</li>
+            <li>Standalone Styled HTML, CSV &amp; Structured JSON exports</li>
+            <li>Unlimited Local Knowledge Vault saves</li>
+            <li>One-click Full Vault JSON Backup export</li>
+            <li>Instant License Key delivery via email (Card / Apple Pay / Alipay)</li>
+          </ul>
+          <!-- Replace href with your live Creem.io Checkout URL once created -->
+          <a id="buyProLink" class="btn btn-gold" href="https://github.com/SIMPLE-25CSGOD/chatvault-extension#chatvault-pro" target="_blank" rel="noopener">Get Lifetime Pro — $2.99</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2 class="sec-title">Frequently Asked Questions</h2>
+      <div class="faq-grid">
+        <div class="card">
+          <h3>Does ChatVault ever upload my chats?</h3>
+          <p>Never. All extraction, Markdown/PDF rendering, and Vault storage run 100% locally in your Chrome browser. Zero telemetry and zero backend storage.</p>
+        </div>
+        <div class="card">
+          <h3>Is $2.99 really a one-time payment?</h3>
+          <p>Yes. You pay $2.99 once and receive a Lifetime License Key. Paste it into the extension's Pro tab to unlock all features permanently with no subscription.</p>
+        </div>
+        <div class="card">
+          <h3>Why does it support 5 platforms instead of just ChatGPT?</h3>
+          <p>Modern workflows span ChatGPT, Claude, Gemini, and DeepSeek. ChatVault gives you one unified exporter and one searchable local vault across all of them.</p>
+        </div>
+        <div class="card">
+          <h3>How do I activate Pro after purchase?</h3>
+          <p>After checkout, copy the License Key from your confirmation screen/email, open ChatVault in Chrome, switch to the "Pro $2.99" tab, paste the key, and click Activate.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container footer">
+    <span>© 2026 ChatVault · Open Source Indie Extension</span>
+    <div style="display:flex;gap:16px">
+      <a href="https://chromewebstore.google.com/detail/naagipbcnhfdbdhmbdhiejgpfcealkfk" target="_blank" rel="noopener">Chrome Web Store</a>
+      <a href="https://github.com/SIMPLE-25CSGOD/chatvault-extension" target="_blank" rel="noopener">GitHub</a>
+      <a href="./privacy.html">Privacy Policy</a>
+    </div>
+  </footer>
+</body>
 </html>
