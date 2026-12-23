@@ -10,6 +10,6 @@ export const CHATVAULT_CONFIG = {
   creemProductId: 'prod_18qXdyXZbdMVwEMqhSKNle',
   checkoutUrl: 'https://www.creem.io/payment/prod_18qXdyXZbdMVwEMqhSKNle',
   creemActivateUrl: 'https://api.creem.io/v1/client/licenses/activate',
-  websiteUrl: 'https://lexidev.store/',
+  websiteUrl: 'https://www.lexidev.store/',
   storeUrl: 'https://chromewebstore.google.com/detail/naagipbcnhfdbdhmbdhiejgpfcealkfk',
 }

@@ -5,9 +5,9 @@
 
 Export conversations from **ChatGPT, Claude, Google Gemini, DeepSeek, and Grok** to **publication-grade PDF, Markdown, HTML, TXT, CSV, or JSON** — 100% locally in your browser with selective message export (`Shift+Click`), LaTeX math, GFM tables, Thinking process toggle, 10 UI languages, and a full-text local Knowledge Vault.
 
-- **Official Website**: https://lexidev.store/
+- **Official Website**: https://www.lexidev.store/
 - **Chrome Web Store**: https://chromewebstore.google.com/detail/naagipbcnhfdbdhmbdhiejgpfcealkfk
-- **Privacy Policy**: https://lexidev.store/privacy.html
+- **Privacy Policy**: https://www.lexidev.store/privacy.html
 
 ## ChatVault Pro ($2.99 One-Time Lifetime)
 
