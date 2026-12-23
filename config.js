@@ -4,7 +4,7 @@
 // with your deployed Cloudflare Worker URL (see cloudflare-worker/creem-verify.js).
 
 export const CHATVAULT_CONFIG = {
-  version: '2.0.0',
+  version: '2.0.1',
   freeVaultLimit: 10,
   proPriceDisplay: '$2.99',
   creemProductId: 'prod_18qXdyXZbdMVwEMqhSKNle',

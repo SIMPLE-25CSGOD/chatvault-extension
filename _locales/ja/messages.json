@@ -1,11 +1,11 @@
 {
   "extName": {
-    "message": "ChatVault — ChatGPT/Claude/Gemini/DeepSeek を PDF・MD に出力"
+    "message": "ChatVault — AIチャット出力＆ローカル保管庫"
   },
   "extDesc": {
-    "message": "ChatGPT・Claude・Gemini・DeepSeek の会話を PDF、Markdown、HTML、TXT、CSV、JSON に一括・選択エクスポート。数式・思考過程対応。"
+    "message": "AIとの会話を美しいPDFやMarkdownなどに出力。メッセージの選択保存と安全なローカル検索に対応。"
   },
   "extTitle": {
-    "message": "ChatVault — AIチャットエクスポート＆保存"
+    "message": "ChatVault — AIチャット出力＆保存"
   }
 }

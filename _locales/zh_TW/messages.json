@@ -1,11 +1,11 @@
 {
   "extName": {
-    "message": "ChatVault — ChatGPT/DeepSeek/Claude/Gemini 匯出 PDF 與 Markdown"
+    "message": "ChatVault — AI 對話匯出器與本地知識庫"
   },
   "extDesc": {
-    "message": "一鍵匯出 ChatGPT、DeepSeek、Claude、Gemini 對話為精美 PDF、Markdown、HTML、TXT、CSV、JSON，支援局部勾選與本地知識庫。"
+    "message": "一鍵將 AI 對話匯出為精美 PDF、Markdown 等格式，支援局部勾選訊息與本地隱私知識庫。"
   },
   "extTitle": {
-    "message": "ChatVault — AI 對話匯出器與知識庫"
+    "message": "ChatVault — AI 對話匯出與存檔"
   }
 }

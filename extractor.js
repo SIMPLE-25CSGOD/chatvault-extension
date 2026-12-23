@@ -1,5 +1,6 @@
 // Self-contained DOM extractor injected via chrome.scripting.executeScript({ func: extractRichChatFromPage })
-// Must remain self-contained (zero external closure imports) so Chrome can serialize & execute it inside active tabs.
+// Fixes DeepSeek nested duplicate capture, strips inline web-search citation indices (-1-3, "21 个网页"),
+// cleanly separates Thinking/Reasoning blocks, and preserves rich Markdown (headings, tables, LaTeX, code).
 
 export function extractRichChatFromPage() {
   const hostname = (window.location.hostname || '').toLowerCase()
@@ -14,11 +15,42 @@ export function extractRichChatFromPage() {
     return 'AI Chat'
   }
 
+  const CITATION_TEXT_RE = /^(\[?\d+\]?|[-–—]\d+(?:[-–—]\d+)*|\d+\s*(个网页|web\s*pages?|sources?))$/i
+  const THINK_BANNER_RE = /^(已思考|已深度思考|思考过程|已阅读\s*\d+\s*个网页|Thought\s+for\s+\d+|Thinking\s+process)/i
+
   function cleanNoise(root) {
-    const junk = root.querySelectorAll(
-      'button, svg, style, script, nav, footer, textarea, input, [aria-hidden="true"]:not(.katex):not(.katex-display), .sr-only, [data-testid="copy-turn-action-button"], [data-testid="good-response-turn-action-button"], [data-testid="bad-response-turn-action-button"]',
-    )
-    junk.forEach((n) => n.remove())
+    // Remove standard UI controls, buttons, icons, citation badges & search chips
+    root
+      .querySelectorAll(
+        'button, svg, style, script, nav, aside, footer, textarea, input, sup, ' +
+          '[aria-hidden="true"]:not(.katex):not(.katex-display), .sr-only, ' +
+          '[data-testid="copy-turn-action-button"], [data-testid="good-response-turn-action-button"], [data-testid="bad-response-turn-action-button"], ' +
+          '[class*="citation"], [class*="Citation"], [class*="cite-"], [class*="reference-badge"], ' +
+          '[class*="search-card"], [class*="web-search"], [class*="ds-icon"], [class*="code-block-header"], [class*="md-code-block-banner"]',
+      )
+      .forEach((n) => n.remove())
+
+    // Remove inline numeric citation badges (e.g. DeepSeek "-1-3", "21 个网页") and thinking time headers
+    root.querySelectorAll('span, a, div').forEach((el) => {
+      if (el.children.length > 1) return
+      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim()
+      if (!txt) return
+      if (CITATION_TEXT_RE.test(txt) || (txt.length <= 36 && THINK_BANNER_RE.test(txt))) {
+        el.remove()
+      }
+    })
+  }
+
+  function postCleanMarkdown(md) {
+    return String(md || '')
+      // Remove leaked DeepSeek thinking / web search headers at paragraph starts
+      .replace(/^(已深度思考|已思考)（用时[^）]{0,20}）\s*/gm, '')
+      .replace(/^(已阅读\s*)?\d+\s*个网页\s*/gm, '')
+      // Remove stray inline citation clusters like " -1-3" or "-3-21" glued to punctuation
+      .replace(/\s*-\d+(?:-\d+)+\b/g, '')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
   }
 
   function tableToMarkdown(tableEl) {
@@ -52,13 +84,13 @@ export function extractRichChatFromPage() {
     if (!lang) {
       const header = preEl.previousElementSibling || preEl.querySelector('[class*="lang"], [class*="header"]')
       const label = (header?.textContent || '').trim().split(/\s+/)[0] || ''
-      if (/^[a-zA-Z][a-zA-Z0-9_+#.-]{0,18}$/.test(label) && !/^(copy|edit|run)$/i.test(label)) {
+      if (/^[a-zA-Z][a-zA-Z0-9_+#.-]{0,18}$/.test(label) && !/^(copy|edit|run|复制|下载)$/i.test(label)) {
         lang = label.toLowerCase()
       }
     }
     const rawText = (code || preEl).innerText || (code || preEl).textContent || ''
     const cleaned = rawText
-      .replace(/^(Copy code|Copy|Edit|Run)\s*\n/i, '')
+      .replace(/^(Copy code|Copy|Edit|Run|复制代码|复制)\s*\n/i, '')
       .replace(/\n+$/, '')
     return `\n\n\`\`\`${lang}\n${cleaned}\n\`\`\`\n\n`
   }
@@ -71,9 +103,7 @@ export function extractRichChatFromPage() {
     if (node.nodeType !== Node.ELEMENT_NODE) return ''
 
     const tag = node.tagName.toLowerCase()
-
-    // Skip invisible or purely decorative controls
-    if (['script', 'style', 'noscript', 'svg', 'button', 'input', 'textarea'].includes(tag)) {
+    if (['script', 'style', 'noscript', 'svg', 'button', 'input', 'textarea', 'sup'].includes(tag)) {
       return ''
     }
 
@@ -120,7 +150,8 @@ export function extractRichChatFromPage() {
     if (tag === 'a') {
       const href = node.getAttribute('href') || ''
       const label = inner().replace(/\s+/g, ' ').trim()
-      if (href && /^https?:\/\//i.test(href) && label) {
+      if (!label || CITATION_TEXT_RE.test(label)) return ''
+      if (href && /^https?:\/\//i.test(href)) {
         return `[${label}](${href})`
       }
       return label
@@ -154,20 +185,25 @@ export function extractRichChatFromPage() {
     if (tag === 'ul' || tag === 'ol') {
       const items = Array.from(node.children).filter((c) => c.tagName?.toLowerCase() === 'li')
       if (!items.length) return inner()
-      const indent = '  '.repeat(Math.max(0, depth > 0 ? 0 : 0))
       const lines = items
         .map((li, idx) => {
           const prefix = tag === 'ol' ? `${idx + 1}. ` : '- '
           const content = nodeToMarkdown(li, depth + 1).trim().replace(/\n+/g, '\n  ')
-          return `${indent}${prefix}${content}`
+          return `${prefix}${content}`
         })
         .filter((l) => l.trim().length > 2)
       return `\n\n${lines.join('\n')}\n\n`
     }
 
-    if (tag === 'p' || tag === 'div' || tag === 'section' || tag === 'article') {
+    if (tag === 'p') {
+      const t = inner().trim()
+      return t ? `\n\n${t}\n\n` : ''
+    }
+
+    if (tag === 'div' || tag === 'section' || tag === 'article') {
       const t = inner()
-      return tag === 'p' ? `\n\n${t.trim()}\n\n` : t.includes('\n') ? `\n${t}\n` : t
+      if (!t.trim()) return ''
+      return t.includes('\n') ? `\n\n${t.trim()}\n\n` : t
     }
 
     return inner()
@@ -177,11 +213,7 @@ export function extractRichChatFromPage() {
     if (!el) return ''
     const clone = el.cloneNode(true)
     cleanNoise(clone)
-    const raw = nodeToMarkdown(clone, 0)
-    return raw
-      .replace(/[ \t]+\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim()
+    return postCleanMarkdown(nodeToMarkdown(clone, 0))
   }
 
   function extractWithThinking(node, thinkingSelectors) {
@@ -199,8 +231,33 @@ export function extractRichChatFromPage() {
     return { content, thinking }
   }
 
+  function dedupeMessages(rawList) {
+    const out = []
+    for (const item of rawList) {
+      const normContent = (item.content || '').replace(/\s+/g, ' ').trim()
+      const normThink = (item.thinking || '').replace(/\s+/g, ' ').trim()
+      if (!normContent && !normThink) continue
+
+      const prev = out[out.length - 1]
+      if (prev) {
+        const prevNorm = (prev.content || '').replace(/\s+/g, ' ').trim()
+        // Drop exact consecutive duplicate (same or flipped role caused by nested wrapper)
+        if (normContent && normContent === prevNorm) continue
+        // Drop wrapper duplicate where a User node accidentally wrapped the next/prev Assistant answer
+        if (item.role === 'User' && prev.role === 'Assistant' && normContent.includes(prevNorm) && prevNorm.length > 40) {
+          continue
+        }
+        if (prev.role === 'User' && item.role === 'Assistant' && prevNorm.includes(normContent) && normContent.length > 40) {
+          out.pop()
+        }
+      }
+      out.push({ id: out.length, role: item.role, content: item.content, thinking: item.thinking || '' })
+    }
+    return out.map((m, idx) => ({ ...m, id: idx }))
+  }
+
   const platform = detectPlatform(hostname)
-  const messages = []
+  const rawMessages = []
 
   if (platform === 'ChatGPT') {
     const roleNodes = document.querySelectorAll('[data-message-author-role]')
@@ -215,39 +272,31 @@ export function extractRichChatFromPage() {
           '[class*="thought-process"]',
           'details[class*="thought"]',
         ])
-        if (content || thinking) {
-          messages.push({ id: messages.length, role, content, thinking })
-        }
+        rawMessages.push({ role, content, thinking })
       })
     }
-    if (messages.length === 0) {
-      const turns = document.querySelectorAll(
-        'article[data-testid^="conversation-turn-"], [data-testid^="conversation-turn-"]',
-      )
-      turns.forEach((node, idx) => {
-        const attr = node.getAttribute('data-turn') || ''
-        const role =
-          attr === 'user' ? 'User' : attr === 'assistant' ? 'Assistant' : idx % 2 === 0 ? 'User' : 'Assistant'
-        const { content, thinking } = extractWithThinking(node, ['[data-testid*="thought"]'])
-        if (content || thinking) messages.push({ id: messages.length, role, content, thinking })
-      })
+    if (rawMessages.length === 0) {
+      document
+        .querySelectorAll('article[data-testid^="conversation-turn-"], [data-testid^="conversation-turn-"]')
+        .forEach((node, idx) => {
+          const attr = node.getAttribute('data-turn') || ''
+          const role =
+            attr === 'user' ? 'User' : attr === 'assistant' ? 'Assistant' : idx % 2 === 0 ? 'User' : 'Assistant'
+          const { content, thinking } = extractWithThinking(node, ['[data-testid*="thought"]'])
+          rawMessages.push({ role, content, thinking })
+        })
     }
   } else if (platform === 'Claude') {
     const turns = document.querySelectorAll(
-      '[data-testid="user-message"], .font-claude-message, .font-claude-response, [data-test-render-count] .grid-cols-1',
+      '[data-testid="user-message"], .font-claude-message, .font-claude-response',
     )
     const seen = new Set()
     turns.forEach((node) => {
       if (seen.has(node) || Array.from(seen).some((p) => p.contains(node))) return
       seen.add(node)
       const isUser = node.getAttribute('data-testid') === 'user-message'
-      const { content, thinking } = extractWithThinking(node, [
-        '[data-testid*="thinking"]',
-        '[class*="thinking"]',
-      ])
-      if (content || thinking) {
-        messages.push({ id: messages.length, role: isUser ? 'User' : 'Assistant', content, thinking })
-      }
+      const { content, thinking } = extractWithThinking(node, ['[data-testid*="thinking"]', '[class*="thinking"]'])
+      rawMessages.push({ role: isUser ? 'User' : 'Assistant', content, thinking })
     })
   } else if (platform === 'Gemini') {
     const turns = document.querySelectorAll('user-query, model-response')
@@ -259,65 +308,98 @@ export function extractRichChatFromPage() {
           '.thoughts-container',
           '[class*="thought"]',
         ])
-        if (content || thinking) {
-          messages.push({ id: messages.length, role: isUser ? 'User' : 'Assistant', content, thinking })
-        }
+        rawMessages.push({ role: isUser ? 'User' : 'Assistant', content, thinking })
       })
     } else {
       document.querySelectorAll('.query-text, .model-response-text').forEach((node) => {
         const isUser = node.classList.contains('query-text')
-        const content = htmlToRichMarkdown(node)
-        if (content) messages.push({ id: messages.length, role: isUser ? 'User' : 'Assistant', content, thinking: '' })
+        rawMessages.push({ role: isUser ? 'User' : 'Assistant', content: htmlToRichMarkdown(node), thinking: '' })
       })
     }
   } else if (platform === 'DeepSeek') {
-    // DeepSeek separates thinking block (.ds-think-content) and answer (.ds-markdown)
-    const containers = document.querySelectorAll('[class*="message"], .ds-message')
-    if (containers.length > 0) {
-      const seen = new Set()
-      containers.forEach((node) => {
-        if (seen.has(node) || Array.from(seen).some((p) => p.contains(node))) return
-        const hasMd = Boolean(node.querySelector('.ds-markdown'))
-        const isUserBubble = !hasMd && (node.textContent || '').trim().length > 0
-        if (!hasMd && !isUserBubble) return
-        seen.add(node)
-        if (hasMd) {
-          const { content, thinking } = extractWithThinking(node, [
-            '.ds-think-content',
-            '[class*="think"]',
-            '[class*="reasoning"]',
-          ])
-          if (content || thinking) {
-            messages.push({ id: messages.length, role: 'Assistant', content, thinking })
-          }
-        } else {
-          const content = htmlToRichMarkdown(node)
-          if (content && content.length < 25000) {
-            messages.push({ id: messages.length, role: 'User', content, thinking: '' })
-          }
+    // DeepSeek-specific precision strategy:
+    // 1. Find every answer `.ds-markdown` outside `.ds-think-content`
+    // 2. Pair each answer with sibling thinking block (if any) inside its immediate turn wrapper
+    // 3. Find user prompt nodes that do NOT contain `.ds-markdown` and are outside nav/aside
+    // 4. Sort strictly by DOM document order
+    const mainRoot = document.querySelector('main') || document.body
+    const items = []
+
+    const answerNodes = Array.from(mainRoot.querySelectorAll('.ds-markdown')).filter(
+      (el) => !el.closest('.ds-think-content, [class*="think-content"], [class*="reasoning"]'),
+    )
+    const answerSet = new Set(answerNodes)
+
+    // Locate thinking blocks and attach to nearest answer turn
+    const claimedThinking = new Set()
+    for (const ansEl of answerNodes) {
+      let thinking = ''
+      let parent = ansEl.parentElement
+      for (let hops = 0; hops < 4 && parent && parent !== mainRoot; hops++) {
+        // Stop climbing if this ancestor contains multiple answers
+        const ansInside = parent.querySelectorAll('.ds-markdown')
+        const nonThinkAns = Array.from(ansInside).filter(
+          (x) => !x.closest('.ds-think-content, [class*="think-content"]'),
+        )
+        if (nonThinkAns.length > 1) break
+        const thinkEl = parent.querySelector('.ds-think-content, [class*="think-content"]')
+        if (thinkEl && !claimedThinking.has(thinkEl)) {
+          claimedThinking.add(thinkEl)
+          thinking = htmlToRichMarkdown(thinkEl)
+          break
         }
-      })
+        parent = parent.parentElement
+      }
+      const content = htmlToRichMarkdown(ansEl)
+      if (content || thinking) {
+        items.push({ el: ansEl, role: 'Assistant', content, thinking })
+      }
     }
-    if (messages.length === 0) {
-      document.querySelectorAll('.ds-markdown, [class*="fbb737a4"]').forEach((node) => {
-        const isAssistant = node.classList.contains('ds-markdown')
-        const content = htmlToRichMarkdown(node)
-        if (content) messages.push({ id: messages.length, role: isAssistant ? 'Assistant' : 'User', content, thinking: '' })
-      })
+
+    // Locate user messages: direct turn siblings or known DeepSeek user-bubble classes that contain NO .ds-markdown
+    const userCandidates = Array.from(
+      mainRoot.querySelectorAll('.fbb737a4, [class*="fbb737a4"], [data-role="user"], .ds-message'),
+    ).filter((el) => {
+      if (el.closest('nav, aside, header, footer, form')) return false
+      if (el.querySelector('.ds-markdown') || el.closest('.ds-markdown')) return false
+      if (el.querySelector('.ds-think-content') || el.closest('.ds-think-content')) return false
+      if (answerSet.has(el)) return false
+      return true
+    })
+
+    // Filter out ancestors that wrap another user candidate
+    const leafUsers = userCandidates.filter(
+      (el) => !userCandidates.some((other) => other !== el && el.contains(other)),
+    )
+    for (const uEl of leafUsers) {
+      const content = htmlToRichMarkdown(uEl)
+      if (content && content.length > 0) {
+        items.push({ el: uEl, role: 'User', content, thinking: '' })
+      }
+    }
+
+    // Sort all extracted items in exact visual DOM order
+    items.sort((a, b) => {
+      if (a.el === b.el) return 0
+      return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+    })
+
+    for (const it of items) {
+      rawMessages.push({ role: it.role, content: it.content, thinking: it.thinking })
     }
   }
 
-  // Universal resilient fallback (works on Grok, Perplexity, Poe, or updated DOMs)
-  if (messages.length === 0) {
-    const blocks = document.querySelectorAll('main article, main [role="listitem"], main [class*="message"]')
-    blocks.forEach((node, idx) => {
+  // Resilient universal fallback
+  if (rawMessages.length === 0) {
+    document.querySelectorAll('main article, main [role="listitem"]').forEach((node, idx) => {
       const content = htmlToRichMarkdown(node)
       if (content && content.length > 1) {
-        messages.push({ id: messages.length, role: idx % 2 === 0 ? 'User' : 'Assistant', content, thinking: '' })
+        rawMessages.push({ role: idx % 2 === 0 ? 'User' : 'Assistant', content, thinking: '' })
       }
     })
   }
 
+  const messages = dedupeMessages(rawMessages)
   const rawTitle = (document.title || `${platform} Conversation`)
     .replace(/\s*[-|·]\s*(ChatGPT|Claude|Gemini|DeepSeek|Grok|Perplexity).*$/i, '')
     .trim()

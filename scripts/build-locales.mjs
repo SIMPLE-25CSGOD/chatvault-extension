@@ -1,57 +1,58 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-// 10 major Chrome Web Store locales — SEO-optimized titles (<=75 chars) and descriptions (<=132 chars)
+// 10 Chrome Web Store locales — clean, natural wording strictly compliant with
+// Chrome Web Store "Yellow Argon" anti-keyword-spam policy (no long comma lists).
 const LOCALES = {
   en: {
-    extName: 'ChatVault — ChatGPT, Claude, Gemini & DeepSeek to PDF, MD',
-    extDesc: 'Export ChatGPT, Claude, Gemini & DeepSeek chats to PDF, Markdown, HTML, TXT, CSV or JSON. Selective export & local vault.',
-    extTitle: 'ChatVault — Export & Vault AI Chats',
+    extName: 'ChatVault — AI Chat Exporter & Vault',
+    extDesc: 'Export AI conversations to clean PDF, Markdown, and more with selective message picking and a private local vault.',
+    extTitle: 'ChatVault — Export & Save AI Chats',
   },
   zh_CN: {
-    extName: 'ChatVault — ChatGPT/DeepSeek/Claude/Gemini 导出 PDF 和 Markdown',
-    extDesc: '一键导出 ChatGPT、DeepSeek、Claude、Gemini 对话为精美 PDF、Markdown、HTML、TXT、CSV、JSON，支持局部勾选、公式与本地知识库。',
-    extTitle: 'ChatVault — AI 对话导出器与本地知识库',
+    extName: 'ChatVault — AI 对话导出器与本地知识库',
+    extDesc: '一键将 AI 对话导出为精美 PDF、Markdown 等格式，支持局部勾选消息与本地隐私知识库。',
+    extTitle: 'ChatVault — AI 对话导出与存档',
   },
   zh_TW: {
-    extName: 'ChatVault — ChatGPT/DeepSeek/Claude/Gemini 匯出 PDF 與 Markdown',
-    extDesc: '一鍵匯出 ChatGPT、DeepSeek、Claude、Gemini 對話為精美 PDF、Markdown、HTML、TXT、CSV、JSON，支援局部勾選與本地知識庫。',
-    extTitle: 'ChatVault — AI 對話匯出器與知識庫',
+    extName: 'ChatVault — AI 對話匯出器與本地知識庫',
+    extDesc: '一鍵將 AI 對話匯出為精美 PDF、Markdown 等格式，支援局部勾選訊息與本地隱私知識庫。',
+    extTitle: 'ChatVault — AI 對話匯出與存檔',
   },
   ja: {
-    extName: 'ChatVault — ChatGPT/Claude/Gemini/DeepSeek を PDF・MD に出力',
-    extDesc: 'ChatGPT・Claude・Gemini・DeepSeek の会話を PDF、Markdown、HTML、TXT、CSV、JSON に一括・選択エクスポート。数式・思考過程対応。',
-    extTitle: 'ChatVault — AIチャットエクスポート＆保存',
+    extName: 'ChatVault — AIチャット出力＆ローカル保管庫',
+    extDesc: 'AIとの会話を美しいPDFやMarkdownなどに出力。メッセージの選択保存と安全なローカル検索に対応。',
+    extTitle: 'ChatVault — AIチャット出力＆保存',
   },
   ko: {
-    extName: 'ChatVault — ChatGPT·Claude·Gemini·DeepSeek PDF 및 MD 내보내기',
-    extDesc: 'ChatGPT, Claude, Gemini, DeepSeek 대화를 PDF, Markdown, HTML, TXT, CSV, JSON으로 내보내고 로컬에 안전하게 보관하세요.',
-    extTitle: 'ChatVault — AI 대화 내보내기 및 보관함',
+    extName: 'ChatVault — AI 대화 내보내기 및 로컬 보관함',
+    extDesc: 'AI 대화를 깔끔한 PDF와 Markdown 등으로 내보내고 필요한 메시지만 선택해 로컬에 안전하게 보관하세요.',
+    extTitle: 'ChatVault — AI 대화 내보내기',
   },
   es: {
-    extName: 'ChatVault — Exportar ChatGPT, Claude, Gemini y DeepSeek a PDF y MD',
-    extDesc: 'Exporta chats de ChatGPT, Claude, Gemini y DeepSeek a PDF, Markdown, HTML, TXT, CSV o JSON con selección y archivo local.',
-    extTitle: 'ChatVault — Exportador de chats IA',
+    extName: 'ChatVault — Exportador de chats IA y archivo local',
+    extDesc: 'Exporta tus chats de IA a PDF, Markdown y más formatos con selección de mensajes y archivo local privado.',
+    extTitle: 'ChatVault — Exportar chats de IA',
   },
   fr: {
-    extName: 'ChatVault — Exporter ChatGPT, Claude, Gemini et DeepSeek en PDF/MD',
-    extDesc: 'Exportez vos chats ChatGPT, Claude, Gemini et DeepSeek en PDF, Markdown, HTML, TXT, CSV ou JSON. Export sélectif local.',
-    extTitle: 'ChatVault — Exportateur de chats IA',
+    extName: 'ChatVault — Exportateur de chats IA et coffre local',
+    extDesc: 'Exportez vos conversations IA en PDF, Markdown et plus encore avec sélection des messages et archivage local.',
+    extTitle: 'ChatVault — Exporter vos chats IA',
   },
   de: {
-    extName: 'ChatVault — ChatGPT, Claude, Gemini & DeepSeek als PDF & MD',
-    extDesc: 'Exportiere Chats aus ChatGPT, Claude, Gemini & DeepSeek als PDF, Markdown, HTML, TXT, CSV oder JSON. Lokal & selektiv.',
-    extTitle: 'ChatVault — KI-Chat-Exporter & Tresor',
+    extName: 'ChatVault — KI-Chat-Exporter & lokaler Tresor',
+    extDesc: 'Exportiere KI-Gespräche als sauberes PDF, Markdown und mehr mit gezielter Nachrichtenauswahl und lokalem Archiv.',
+    extTitle: 'ChatVault — KI-Chats exportieren',
   },
   pt_BR: {
-    extName: 'ChatVault — Exportar ChatGPT, Claude, Gemini e DeepSeek em PDF/MD',
-    extDesc: 'Exporte conversas do ChatGPT, Claude, Gemini e DeepSeek para PDF, Markdown, HTML, TXT, CSV ou JSON com cofre local.',
-    extTitle: 'ChatVault — Exportador de Chats de IA',
+    extName: 'ChatVault — Exportador de Chats IA e Cofre Local',
+    extDesc: 'Exporte conversas de IA para PDF, Markdown e outros formatos com seleção de mensagens e arquivo local privado.',
+    extTitle: 'ChatVault — Exportar Chats de IA',
   },
   ru: {
-    extName: 'ChatVault — Экспорт ChatGPT, Claude, Gemini и DeepSeek в PDF и MD',
-    extDesc: 'Экспорт чатов ChatGPT, Claude, Gemini и DeepSeek в PDF, Markdown, HTML, TXT, CSV и JSON. Выборочный экспорт и архив.',
-    extTitle: 'ChatVault — Экспорт и архив ИИ-чатов',
+    extName: 'ChatVault — Экспорт ИИ-чатов и локальный архив',
+    extDesc: 'Экспортируйте ИИ-чаты в аккуратный PDF, Markdown и другие форматы с выборочным сохранением в локальный архив.',
+    extTitle: 'ChatVault — Экспорт ИИ-чатов',
   },
 }
 

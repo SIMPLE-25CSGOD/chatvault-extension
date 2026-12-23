@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChatVault PDF Studio</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 20px 16px 56px;
+        background: #f1f5f9;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      .studio-bar {
+        max-width: 820px;
+        margin: 0 auto 16px;
+        background: #0f172a;
+        color: #f8fafc;
+        border-radius: 12px;
+        padding: 12px 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+      }
+      .studio-info { display: flex; flex-direction: column; gap: 2px; }
+      .studio-title { font-weight: 800; font-size: 14px; }
+      .studio-status { font-size: 12px; color: #5eead4; }
+      .studio-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .studio-btn {
+        border: none;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .studio-btn.primary { background: #14b8a6; color: #042022; }
+      .studio-btn.secondary { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+      .studio-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .doc-wrap {
+        max-width: 820px;
+        margin: 0 auto;
+        border-radius: 14px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+        overflow: hidden;
+      }
+      @media print {
+        body { padding: 0 !important; background: #ffffff !important; }
+        .studio-bar { display: none !important; }
+        .doc-wrap { box-shadow: none !important; max-width: none !important; border-radius: 0 !important; }
+      }
+    </style>
+    <style id="dynamicDocStyle"></style>
+  </head>
+  <body>
+    <div class="studio-bar">
+      <div class="studio-info">
+        <div class="studio-title">ChatVault PDF Studio</div>
+        <div id="studioStatus" class="studio-status">Preparing publication-grade PDF...</div>
+      </div>
+      <div class="studio-actions">
+        <button id="btnDownloadPdf" class="studio-btn primary" type="button">Download .pdf File</button>
+        <button id="btnPrintPdf" class="studio-btn secondary" type="button">Print / Vector PDF</button>
+      </div>
+    </div>
+    <div id="docMount" class="doc-wrap"></div>
+
+    <script src="lib/html2pdf.bundle.min.js"></script>
+    <script type="module" src="export.js"></script>
+  </body>
+</html>

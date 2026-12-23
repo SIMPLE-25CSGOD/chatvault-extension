@@ -108,9 +108,13 @@ function downloadBlob(content, filename, mime) {
   }, 1500)
 }
 
-function openHtmlInTab(html) {
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
-  window.open(URL.createObjectURL(blob), '_blank')
+async function openPdfStudio(chat, opts) {
+  const serializableOpts = {
+    ...opts,
+    selectedIds: opts.selectedIds instanceof Set ? Array.from(opts.selectedIds) : null,
+  }
+  await chrome.storage.local.set({ chatvault_pending_pdf: { chat, options: serializableOpts } })
+  chrome.tabs.create({ url: chrome.runtime.getURL('export.html?auto=1') })
 }
 
 function getExportOptions() {
@@ -309,7 +313,7 @@ function renderVault(filter = '') {
     const pdfBtn = document.createElement('button')
     pdfBtn.className = 'btn btn-sm'
     pdfBtn.textContent = 'PDF'
-    pdfBtn.onclick = () => openHtmlInTab(buildPublicationHtml(item, { autoPrint: true, includeThinking: true }))
+    pdfBtn.onclick = () => openPdfStudio(item, { includeThinking: false, includeMeta: true, theme: 'light' })
 
     const delBtn = document.createElement('button')
     delBtn.className = 'btn btn-sm'
@@ -443,7 +447,7 @@ async function init() {
       requirePro('PDF Studio Pro Themes / TOC / Page Breaks')
       return
     }
-    openHtmlInTab(buildPublicationHtml(currentChat, { ...opts, autoPrint: true }))
+    openPdfStudio(currentChat, opts)
   }
 
   document.getElementById('btnHtml').onclick = () => {
