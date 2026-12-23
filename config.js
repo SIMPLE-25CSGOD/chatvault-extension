@@ -10,6 +10,6 @@ export const CHATVAULT_CONFIG = {
   creemProductId: 'prod_18qXdyXZbdMVwEMqhSKNle',
   checkoutUrl: 'https://www.creem.io/payment/prod_18qXdyXZbdMVwEMqhSKNle',
   creemActivateUrl: 'https://api.creem.io/v1/client/licenses/activate',
-  websiteUrl: 'https://simple-25csgod.github.io/chatvault-extension/',
+  websiteUrl: 'https://lexidev.store/',
   storeUrl: 'https://chromewebstore.google.com/detail/naagipbcnhfdbdhmbdhiejgpfcealkfk',
 }
